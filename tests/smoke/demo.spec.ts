@@ -25,7 +25,9 @@ async function browserCanKeepFiles(page: Page): Promise<boolean> {
 }
 
 test("demo flow", async ({ page }) => {
-  const { assertClean } = watchProblems(page);
+  // Firefox logs this when step 6 reloads the page while browser work is still in flight: a navigation
+  // artifact, not an app error.
+  const { assertClean } = watchProblems(page, [/Navigated away from page/]);
   let canKeep = false;
 
   await test.step("1 open the launcher", async () => {
