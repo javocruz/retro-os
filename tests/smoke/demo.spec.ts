@@ -43,6 +43,13 @@ test("demo flow", async ({ page }) => {
     await page.keyboard.press("Enter");
     await expect(screen).toContainText("resume-check");
 
+    // The click may have locked the pointer to the machine (Linux CI grants it): hold Esc to get it back.
+    await expect(page.getByText("Hold Esc to release keyboard and mouse")).toBeVisible();
+    await page.keyboard.down("Escape");
+    await page.waitForTimeout(1_000);
+    await page.keyboard.up("Escape");
+    await expect(page.getByText("Click the screen to use it")).toBeVisible();
+
     await page.getByRole("button", { name: "Power off" }).click();
     await expect(page.getByRole("heading", { name: "FreeDOS" })).toBeVisible();
     await expect(page.locator(".v86-screen")).toHaveCount(0);
