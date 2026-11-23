@@ -4,6 +4,7 @@ import { ImageStore } from "../storage/image-store";
 import { opfsUsable } from "../storage/opfs";
 import { StateStore, stateFingerprint, type SavedState } from "../storage/state-store";
 import { AboutContent, Dialog, LegalContent } from "./Dialogs";
+import { playCrt, setSoundEnabled, soundEnabled } from "./sound";
 import { Stage } from "./Stage";
 import { SystemPanel, type ByoState } from "./SystemPanel";
 import { Timeline } from "./Timeline";
@@ -20,6 +21,7 @@ export function Launcher() {
   const [switching, setSwitching] = useState(false);
   const [byo, setByo] = useState<Record<string, ByoState>>({});
   const [dialog, setDialog] = useState<"about" | "legal" | undefined>();
+  const [sound, setSound] = useState(() => soundEnabled());
   // Browser storage for visitors' disks and saved machines: probed once (undefined while probing, null
   // when this browser can't keep files, e.g. private browsing).
   const [stores, setStores] = useState<{ images: ImageStore; states: StateStore } | null | undefined>();
@@ -125,6 +127,7 @@ export function Launcher() {
 
   /** Run `then` after the CRT switch-off animation (instantly with reduced motion). */
   const afterSwitchOff = (then: () => void) => {
+    if (poweredId) playCrt("off");
     if (!poweredId || prefersReducedMotion()) {
       then();
       return;
@@ -150,6 +153,7 @@ export function Launcher() {
     const state =
       fp && states && saved[id] !== null ? await states.load(id, fp).catch(() => undefined) : undefined;
     afterSwitchOff(() => {
+      playCrt("on");
       setBootState(state ? { id, state } : undefined);
       setPoweredId(id);
     });
@@ -194,6 +198,17 @@ export function Launcher() {
         </p>
         <p className="tagline">Real operating systems, 1984 to 2009, running in your browser.</p>
         <nav className="top-nav" aria-label="Site">
+          <button
+            type="button"
+            className="link-button"
+            aria-pressed={sound}
+            onClick={() => {
+              setSoundEnabled(!sound);
+              setSound(!sound);
+            }}
+          >
+            Sound {sound ? "on" : "off"}
+          </button>
           <button type="button" className="link-button" onClick={() => setDialog("about")}>
             About
           </button>

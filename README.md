@@ -22,6 +22,17 @@ make check          # lint, typecheck, unit tests
 make smoke          # builds, serves and runs the browser tests (boots FreeDOS)
 ```
 
+## Deploy (not done yet)
+
+It's a static site. On Cloudflare Pages (the handbook's choice):
+
+- Build command: `pnpm install --frozen-lockfile && make images && pnpm build`
+- Output directory: `dist`
+- `public/_headers` sets the cross-origin isolation headers every page needs (COOP/COEP); Pages applies it.
+
+Before going public, see the checklist in [docs/LEGAL.md](docs/LEGAL.md) (takedown contact, a note to Infinite
+Mac's maintainer).
+
 ## Read more
 
 - [HANDBOOK.md](HANDBOOK.md): the full brief
