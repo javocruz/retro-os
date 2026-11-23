@@ -59,5 +59,4 @@ Status as of 2026-11-23 (overnight build); "verified" means an automated test ch
 
 ## Open questions
 
-- Name and domain (D5).
-- OK to depend on Infinite Mac's embed for every Apple system (D3)?
+- Domain for RetroOS (the name is chosen; similar hobby-project names exist).

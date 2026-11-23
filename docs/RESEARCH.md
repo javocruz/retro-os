@@ -120,7 +120,9 @@ $0.015 per GB-month storage (first 10 GB free), $0.36 per million reads (first 1
 fees**. Because the Macs come from Infinite Mac's embed, we only host the app, BIOS and two floppies (~2 MB):
 the free tier covers it.
 
-## Recommendations for D1-D5 (needs the owner's OK)
+## Decisions D1-D5
+
+**D1-D4 approved by the owner on 2026-11-23 as recommended below; D5 is RetroOS.**
 
 | #                 | Recommendation                                                                                                                                                                                                       | Why                                                                                                                                                     |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -128,7 +130,7 @@ the free tier covers it.
 | D2 Who can use it | **(c) public site.** Macs and NeXT via Infinite Mac's embed; free PC systems hosted; Windows bring-your-own.                                                                                                         | We host nothing Apple- or Microsoft-owned.                                                                                                              |
 | D3 Build approach | **(b) our own launcher, embedding Infinite Mac for Apple systems** instead of forking it or rebuilding its emulator pipeline. Keep the `Machine` interface so a self-hosted Mac adapter can replace the embed later. | Weeks of emulator and disk work become one adapter. Risk: we depend on a third-party site; mitigate by asking its maintainer before launch (see below). |
 | D4 Stack          | **Vite + React + TS (pnpm), Cloudflare Pages.** R2 only if we ever self-host disks.                                                                                                                                  | Matches the handbook; static output.                                                                                                                    |
-| D5 Name           | Open. "Retro OS" is a placeholder.                                                                                                                                                                                   | Needs the owner.                                                                                                                                        |
+| D5 Name | **RetroOS** (chosen by the owner, 2026-11-23). Other hobby projects use similar names (RetrOS-32 and others), so pick a distinctive domain. | No trademark conflict; crowded search results. |
 
 **Before a public launch:** tell Infinite Mac's maintainer what we are building and ask whether framing it is
 welcome at our expected traffic (the embed is documented for exactly this, but courtesy matters and their

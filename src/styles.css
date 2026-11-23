@@ -108,7 +108,6 @@ button {
 }
 .wordmark span {
   color: var(--accent);
-  margin-left: 0.15em;
 }
 .tagline {
   margin: 0;

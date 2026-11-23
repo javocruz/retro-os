@@ -1,6 +1,6 @@
 # Project
 
-Retro OS: a browser launcher that boots the real pre-2010 operating systems (classic Mac OS, Windows 9x, NeXTSTEP)
+RetroOS: a browser launcher that boots the real pre-2010 operating systems (classic Mac OS, Windows 9x, NeXTSTEP)
 inside WebAssembly emulators, and lets people move between eras. HANDBOOK.md is the full brief; read the section
 you need before working on an area.
 
