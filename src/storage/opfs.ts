@@ -14,6 +14,25 @@ export function canPersist(): boolean {
   );
 }
 
+/**
+ * Whether OPFS actually works here, by trying it. The API can exist and still refuse every file, e.g. in
+ * private browsing or WebKit's ephemeral sessions ("UnknownError ... transient reason").
+ */
+export async function opfsUsable(): Promise<boolean> {
+  if (!canPersist()) return false;
+  try {
+    const root = await navigator.storage.getDirectory();
+    const probe = await root.getFileHandle(".probe", { create: true });
+    const writable = await probe.createWritable();
+    await writable.write("ok");
+    await writable.close();
+    await root.removeEntry(".probe");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** A named folder in OPFS, created on first use. */
 export async function opfsDir(name: string): Promise<DirectoryLike> {
   // Ask the browser not to evict our files under storage pressure; it may say no, which is fine.

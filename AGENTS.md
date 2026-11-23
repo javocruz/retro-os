@@ -11,6 +11,8 @@ you need before working on an area.
 - `make check` runs lint + typecheck + tests. Run it before saying you're done.
 - `make fmt` formats with Prettier; runs after edits.
 - `make images` downloads the free test systems (FreeDOS, KolibriOS) into public/free-images/ and checks hashes.
+- `ALL_BROWSERS=1 pnpm exec playwright test tests/smoke` also runs Firefox and WebKit; add `EMBED=1` to boot a
+  Mac through infinitemac.org.
 - `make smoke` builds, serves on :4173 and runs the Playwright smoke tests (tests/smoke).
 - `bash scripts/preflight.sh` checks Node/pnpm/Python versions and stray files above this folder.
 
@@ -32,6 +34,9 @@ you need before working on an area.
 - Macs and NeXT run through Infinite Mac's public embed (src/machines/infinite-mac.ts); PCs run on v86
   (src/machines/v86.ts). Both sit behind the `Machine` interface in src/machines/types.ts.
 - Never pass `screenSize` to the Infinite Mac embed: it switches off embed mode and draws a bezel.
+- Check storage with `opfsUsable()` (it tries a write), not by feature detection: private and ephemeral
+  sessions expose OPFS but refuse every file.
+- A click into a PC can lock the pointer; tests (and people) hold Esc before using the control bar.
 
 # Deeper docs (read when relevant, don't preload)
 

@@ -2,16 +2,35 @@
 // Tests use reduced motion so axe doesn't measure contrast mid-animation (and the CRT effect is skipped).
 // FreeDOS really boots here (v86 + the hosted free image: run `make images` first). Mac systems need
 // infinitemac.org, so their test only runs with EMBED=1.
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { expectNoHorizontalScroll, expectNoSeriousA11y, watchProblems } from "./helpers";
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
+/** Same probe as the app's opfsUsable(): can this browser keep files at all? (Not in WebKit's test sessions.) */
+async function browserCanKeepFiles(page: Page): Promise<boolean> {
+  return page.evaluate(async () => {
+    try {
+      const root = await navigator.storage.getDirectory();
+      const probe = await root.getFileHandle(".probe-test", { create: true });
+      const w = await probe.createWritable();
+      await w.write("ok");
+      await w.close();
+      await root.removeEntry(".probe-test");
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
 test("demo flow", async ({ page }) => {
   const { assertClean } = watchProblems(page);
+  let canKeep = false;
 
   await test.step("1 open the launcher", async () => {
     await page.goto("/");
+    canKeep = await browserCanKeepFiles(page);
     await expect(page.getByRole("heading", { name: "Mac OS 8.1" })).toBeVisible();
     await expect(page.getByRole("listbox", { name: "Systems" })).toBeVisible();
     await expect(page).toHaveURL(/system=macos-8\.1/);
@@ -53,6 +72,11 @@ test("demo flow", async ({ page }) => {
     await page.getByRole("button", { name: "Power off" }).click();
     await expect(page.getByRole("heading", { name: "FreeDOS" })).toBeVisible();
     await expect(page.locator(".v86-screen")).toHaveCount(0);
+    if (!canKeep) {
+      // No storage here: nothing to resume, and the panel must not pretend otherwise.
+      await expect(page.getByRole("button", { name: "Power on" })).toBeVisible();
+      return;
+    }
     await expect(page.getByText(/Picks up where you left off/)).toBeVisible();
 
     await page.getByRole("button", { name: "Resume" }).click();
@@ -91,6 +115,10 @@ test("demo flow", async ({ page }) => {
   });
 
   await test.step("6 the image survives a reload, then can be forgotten", async () => {
+    if (!canKeep) {
+      await expect(page.locator(".byo-ready")).toContainText("can't keep it");
+      return;
+    }
     await page.reload();
     await expect(page.getByRole("heading", { name: "Windows 98" })).toBeVisible();
     await expect(page.locator(".byo-ready")).toContainText("Using blank.img");

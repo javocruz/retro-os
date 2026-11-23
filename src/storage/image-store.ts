@@ -4,7 +4,7 @@
  * which v86 reads in slices, so even large images never have to fit in memory.
  */
 
-import { canPersist, opfsDir, readJson, removeQuietly, safeId, writeJson, type DirectoryLike } from "./opfs";
+import { opfsDir, readJson, removeQuietly, safeId, writeJson, type DirectoryLike } from "./opfs";
 
 export type { DirectoryLike } from "./opfs";
 
@@ -79,9 +79,6 @@ export class ImageStore {
     await removeQuietly(dir, imageKey(systemId), metaKey(systemId));
   }
 }
-
-/** Whether this browser can keep images between visits. */
-export const canPersistImages = canPersist;
 
 export const imageKey = (systemId: string) => `${safeId(systemId)}.img`;
 export const metaKey = (systemId: string) => `${safeId(systemId)}.json`;

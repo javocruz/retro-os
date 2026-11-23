@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { SYSTEMS_BY_ID } from "../systems";
-import { ImageStore, canPersistImages } from "../storage/image-store";
+import { ImageStore } from "../storage/image-store";
+import { opfsUsable } from "../storage/opfs";
 import { StateStore, stateFingerprint, type SavedState } from "../storage/state-store";
 import { AboutContent, Dialog, LegalContent } from "./Dialogs";
 import { Stage } from "./Stage";
@@ -19,8 +20,20 @@ export function Launcher() {
   const [switching, setSwitching] = useState(false);
   const [byo, setByo] = useState<Record<string, ByoState>>({});
   const [dialog, setDialog] = useState<"about" | "legal" | undefined>();
-  const store = useMemo(() => (canPersistImages() ? new ImageStore() : undefined), []);
-  const states = useMemo(() => (canPersistImages() ? new StateStore() : undefined), []);
+  // Browser storage for visitors' disks and saved machines: probed once (undefined while probing, null
+  // when this browser can't keep files, e.g. private browsing).
+  const [stores, setStores] = useState<{ images: ImageStore; states: StateStore } | null | undefined>();
+  useEffect(() => {
+    let live = true;
+    void opfsUsable().then((ok) => {
+      if (live) setStores(ok ? { images: new ImageStore(), states: new StateStore() } : null);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const store = stores?.images;
+  const states = stores?.states;
   /** Saved states by system: a SavedState, null when there is none, missing while unknown. */
   const [saved, setSaved] = useState<Record<string, SavedState | null>>({});
   const [bootState, setBootState] = useState<{ id: string; state: ArrayBuffer } | undefined>();
@@ -61,7 +74,7 @@ export function Launcher() {
 
   const byoStateFor = (id: string): ByoState =>
     byo[id] ??
-    (store && SYSTEMS_BY_ID.get(id)?.distribution === "bring-your-own"
+    (stores !== null && SYSTEMS_BY_ID.get(id)?.distribution === "bring-your-own"
       ? { kind: "loading" }
       : { kind: "none" });
 

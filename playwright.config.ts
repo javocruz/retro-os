@@ -14,7 +14,16 @@ export default defineConfig({
   reporter: [["list"]],
   timeout: 60_000,
   use: { baseURL: BASE_URL, acceptDownloads: true, trace: "retain-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // ALL_BROWSERS=1 adds Firefox and WebKit (Safari's engine); CI runs Chromium only.
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    ...(process.env.ALL_BROWSERS
+      ? [
+          { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+          { name: "webkit", use: { ...devices["Desktop Safari"] } },
+        ]
+      : []),
+  ],
   webServer: process.env.BASE_URL
     ? undefined
     : {
