@@ -14,10 +14,13 @@ export type BootStatus =
 export function MachineView({
   spec,
   userImage,
+  state,
   onMachine,
 }: {
   spec: SystemSpec;
   userImage?: File;
+  /** A saved state to resume instead of cold-booting (v86 only). */
+  state?: ArrayBuffer;
   onMachine?(machine: Machine | undefined): void;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -49,6 +52,7 @@ export function MachineView({
         container: host,
         viewport: { width: box.clientWidth, height: box.clientHeight },
         userImage,
+        state,
         signal: abort.signal,
         onProgress: (progress, label) => report({ kind: "booting", progress, label }),
       })
@@ -62,7 +66,7 @@ export function MachineView({
       onMachineRef.current?.(undefined);
       void machine.destroy();
     };
-  }, [spec, userImage]);
+  }, [spec, userImage, state]);
 
   return (
     <div className="machine" data-status={status.kind} ref={boxRef}>

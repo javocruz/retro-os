@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SYSTEMS_BY_ID } from "../systems";
 import { ImageStore, canPersistImages } from "../storage/image-store";
+import { StateStore, stateFingerprint, type SavedState } from "../storage/state-store";
 import { AboutContent, Dialog, LegalContent } from "./Dialogs";
 import { Stage } from "./Stage";
 import { SystemPanel, type ByoState } from "./SystemPanel";
@@ -19,6 +20,10 @@ export function Launcher() {
   const [byo, setByo] = useState<Record<string, ByoState>>({});
   const [dialog, setDialog] = useState<"about" | "legal" | undefined>();
   const store = useMemo(() => (canPersistImages() ? new ImageStore() : undefined), []);
+  const states = useMemo(() => (canPersistImages() ? new StateStore() : undefined), []);
+  /** Saved states by system: a SavedState, null when there is none, missing while unknown. */
+  const [saved, setSaved] = useState<Record<string, SavedState | null>>({});
+  const [bootState, setBootState] = useState<{ id: string; state: ArrayBuffer } | undefined>();
   const switchTimer = useRef<number | undefined>(undefined);
 
   const selected = SYSTEMS_BY_ID.get(selectedId)!;
@@ -62,6 +67,39 @@ export function Launcher() {
 
   useEffect(() => () => window.clearTimeout(switchTimer.current), []);
 
+  /** What a saved state for `id` must match; undefined when this system can't resume. */
+  const fingerprintFor = (id: string): string | undefined => {
+    const spec = SYSTEMS_BY_ID.get(id);
+    if (!spec || spec.engine.kind !== "v86" || !states) return undefined;
+    if (spec.distribution === "hosted-free") return stateFingerprint(spec);
+    const own = byo[id];
+    // Only images kept in OPFS have a stable identity to tie a state to.
+    return own?.kind === "ready" && own.meta ? stateFingerprint(spec, own.meta) : undefined;
+  };
+  const selectedFingerprint = fingerprintFor(selectedId);
+
+  // Is there a saved state for the selected system (and its current disk)?
+  useEffect(() => {
+    if (!states || !selectedFingerprint) return;
+    const id = selectedId;
+    states
+      .peek(id, selectedFingerprint)
+      .then((meta) => setSaved((m) => ({ ...m, [id]: meta ?? null })))
+      .catch(() => setSaved((m) => ({ ...m, [id]: null })));
+  }, [states, selectedId, selectedFingerprint]);
+
+  const saveState = async (id: string, state: ArrayBuffer) => {
+    const fp = fingerprintFor(id);
+    if (!states || !fp) return;
+    const meta = await states.save(id, fp, state);
+    setSaved((m) => ({ ...m, [id]: meta }));
+  };
+
+  const startFresh = async (id: string) => {
+    await states?.remove(id);
+    setSaved((m) => ({ ...m, [id]: null }));
+  };
+
   const userImageFor = (id: string) => {
     const state = byo[id];
     return state?.kind === "ready" ? state.file : undefined;
@@ -86,19 +124,24 @@ export function Launcher() {
     }, CRT_OFF_MS);
   };
 
-  const powerOn = (id: string) => {
+  const powerOn = async (id: string) => {
     setSelectedId(id);
     if (!canBoot(id)) {
       // Bring-your-own system without an image: show its panel so the visitor can pick one.
       afterSwitchOff(() => setPoweredId(undefined));
       return;
     }
-    afterSwitchOff(() => setPoweredId(id));
+    const fp = fingerprintFor(id);
+    const state = fp && states && saved[id] ? await states.load(id, fp).catch(() => undefined) : undefined;
+    afterSwitchOff(() => {
+      setBootState(state ? { id, state } : undefined);
+      setPoweredId(id);
+    });
   };
 
   const step = (dir: -1 | 1) => {
     if (!poweredId) return;
-    powerOn(neighbour(poweredId, dir).id);
+    void powerOn(neighbour(poweredId, dir).id);
   };
 
   const pickImage = async (file: File) => {
@@ -122,6 +165,8 @@ export function Launcher() {
   const forgetImage = async () => {
     const id = selectedId;
     await store?.remove(id);
+    // A saved state belongs to the disk it was taken from.
+    await startFresh(id);
     setByo((b) => ({ ...b, [id]: { kind: "none" } }));
   };
 
@@ -151,6 +196,8 @@ export function Launcher() {
           <Stage
             spec={powered}
             userImage={userImageFor(powered.id)}
+            initialState={bootState?.id === powered.id ? bootState.state : undefined}
+            onSaveState={fingerprintFor(powered.id) ? (st) => saveState(powered.id, st) : undefined}
             switching={switching}
             onPrev={() => step(-1)}
             onNext={() => step(1)}
@@ -162,7 +209,9 @@ export function Launcher() {
               key={selected.id}
               spec={selected}
               byo={byoStateFor(selected.id)}
-              onPowerOn={() => powerOn(selected.id)}
+              saved={saved[selected.id] ?? undefined}
+              onStartFresh={() => void startFresh(selected.id)}
+              onPowerOn={() => void powerOn(selected.id)}
               onPickImage={(f) => void pickImage(f)}
               onForgetImage={() => void forgetImage()}
             />
@@ -170,7 +219,12 @@ export function Launcher() {
         )}
       </main>
 
-      <Timeline selectedId={selectedId} poweredId={poweredId} onSelect={setSelectedId} onPowerOn={powerOn} />
+      <Timeline
+        selectedId={selectedId}
+        poweredId={poweredId}
+        onSelect={setSelectedId}
+        onPowerOn={(id) => void powerOn(id)}
+      />
 
       <Dialog open={dialog === "about"} title="About" onClose={() => setDialog(undefined)}>
         <AboutContent />

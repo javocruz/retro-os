@@ -4,6 +4,10 @@
  * which v86 reads in slices, so even large images never have to fit in memory.
  */
 
+import { canPersist, opfsDir, readJson, removeQuietly, safeId, writeJson, type DirectoryLike } from "./opfs";
+
+export type { DirectoryLike } from "./opfs";
+
 export type StoredImage = { systemId: string; name: string; size: number; savedAt: string };
 
 export type ImageCheck = { ok: true } | { ok: false; reason: string };
@@ -29,13 +33,10 @@ export function checkImage(file: { name: string; size: number }): ImageCheck {
   return { ok: true };
 }
 
-/** The subset of the OPFS directory API we use; lets tests pass an in-memory fake. */
-export type DirectoryLike = Pick<FileSystemDirectoryHandle, "getFileHandle" | "removeEntry">;
-
 export class ImageStore {
   #root: () => Promise<DirectoryLike>;
 
-  constructor(root: () => Promise<DirectoryLike> = opfsImagesDir) {
+  constructor(root: () => Promise<DirectoryLike> = () => opfsDir("images")) {
     this.#root = root;
   }
 
@@ -46,7 +47,7 @@ export class ImageStore {
     try {
       await file.stream().pipeTo(writable);
     } catch (err) {
-      await dir.removeEntry(imageKey(systemId)).catch(() => undefined);
+      await removeQuietly(dir, imageKey(systemId));
       throw err;
     }
     const meta: StoredImage = {
@@ -75,50 +76,15 @@ export class ImageStore {
 
   async remove(systemId: string): Promise<void> {
     const dir = await this.#root();
-    await dir.removeEntry(imageKey(systemId)).catch(() => undefined);
-    await dir.removeEntry(metaKey(systemId)).catch(() => undefined);
+    await removeQuietly(dir, imageKey(systemId), metaKey(systemId));
   }
 }
 
 /** Whether this browser can keep images between visits. */
-export function canPersistImages(): boolean {
-  return (
-    typeof navigator !== "undefined" &&
-    "storage" in navigator &&
-    typeof navigator.storage.getDirectory === "function" &&
-    typeof FileSystemFileHandle !== "undefined" &&
-    "createWritable" in FileSystemFileHandle.prototype
-  );
-}
+export const canPersistImages = canPersist;
 
 export const imageKey = (systemId: string) => `${safeId(systemId)}.img`;
 export const metaKey = (systemId: string) => `${safeId(systemId)}.json`;
-
-function safeId(systemId: string) {
-  if (!/^[a-z0-9.-]+$/.test(systemId)) throw new Error(`Unsafe system id: ${systemId}`);
-  return systemId;
-}
-
-async function opfsImagesDir(): Promise<DirectoryLike> {
-  // Ask the browser not to evict our images under storage pressure; it may say no, which is fine.
-  void navigator.storage.persist?.();
-  const root = await navigator.storage.getDirectory();
-  return root.getDirectoryHandle("images", { create: true });
-}
-
-async function writeJson(dir: DirectoryLike, name: string, value: unknown) {
-  const writable = await (await dir.getFileHandle(name, { create: true })).createWritable();
-  await writable.write(JSON.stringify(value));
-  await writable.close();
-}
-
-async function readJson(dir: DirectoryLike, name: string): Promise<unknown> {
-  try {
-    return JSON.parse(await (await (await dir.getFileHandle(name)).getFile()).text());
-  } catch {
-    return undefined;
-  }
-}
 
 function isStoredImage(v: unknown): v is StoredImage {
   if (typeof v !== "object" || v === null) return false;

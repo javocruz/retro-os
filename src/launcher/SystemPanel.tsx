@@ -1,6 +1,7 @@
 import { useId, useState, type ChangeEvent } from "react";
 import type { SystemSpec } from "../machines/types";
 import { checkImage, type StoredImage } from "../storage/image-store";
+import type { SavedState } from "../storage/state-store";
 import { sourceLabel } from "./timeline-layout";
 
 export type ByoState =
@@ -16,12 +17,17 @@ const MB = 1024 * 1024;
 export function SystemPanel({
   spec,
   byo,
+  saved,
+  onStartFresh,
   onPowerOn,
   onPickImage,
   onForgetImage,
 }: {
   spec: SystemSpec;
   byo: ByoState;
+  /** A state saved when the visitor last left this machine. */
+  saved?: SavedState;
+  onStartFresh(): void;
   onPowerOn(): void;
   onPickImage(file: File): void;
   onForgetImage(): void;
@@ -47,8 +53,16 @@ export function SystemPanel({
 
       <button type="button" className="power" onClick={onPowerOn} disabled={!canBoot}>
         <span className="power-glyph" aria-hidden="true" />
-        Power on
+        {saved && canBoot ? "Resume" : "Power on"}
       </button>
+      {saved && canBoot && (
+        <p className="panel-resume">
+          Picks up where you left off ({formatSavedAt(saved.savedAt)}).{" "}
+          <button type="button" className="link-button" onClick={onStartFresh}>
+            Start fresh instead
+          </button>
+        </p>
+      )}
       {spec.distribution === "infinite-mac-embed" && (
         <p className="panel-credit">
           The real system, running in{" "}
@@ -151,4 +165,12 @@ function ImagePicker({
       </details>
     </div>
   );
+}
+
+function formatSavedAt(iso: string) {
+  const d = new Date(iso);
+  const sameDay = d.toDateString() === new Date().toDateString();
+  return sameDay
+    ? `saved at ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+    : `saved ${d.toLocaleDateString([], { day: "numeric", month: "short" })}`;
 }

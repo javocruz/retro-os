@@ -35,10 +35,26 @@ test("demo flow", async ({ page }) => {
     await expect(page.getByRole("option", { name: /FreeDOS.*running/ })).toBeVisible();
   });
 
-  await test.step("4 power off returns to the panel", async () => {
+  await test.step("4 use it, power off, and resume where you left off", async () => {
+    const screen = page.locator(".v86-text");
+    await expect(screen).toContainText("A:\\>", { timeout: 30_000 });
+    await page.locator(".stage-screen").click();
+    await page.keyboard.type("echo resume-check", { delay: 30 });
+    await page.keyboard.press("Enter");
+    await expect(screen).toContainText("resume-check");
+
     await page.getByRole("button", { name: "Power off" }).click();
     await expect(page.getByRole("heading", { name: "FreeDOS" })).toBeVisible();
     await expect(page.locator(".v86-screen")).toHaveCount(0);
+    await expect(page.getByText(/Picks up where you left off/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Resume" }).click();
+    await expect(page.locator(".v86-text")).toContainText("resume-check", { timeout: 15_000 });
+    await page.getByRole("button", { name: "Power off" }).click();
+
+    // Start fresh throws the saved state away.
+    await page.getByRole("button", { name: "Start fresh instead" }).click();
+    await expect(page.getByRole("button", { name: "Power on" })).toBeVisible();
   });
 
   await test.step("5 bring your own disk image", async () => {

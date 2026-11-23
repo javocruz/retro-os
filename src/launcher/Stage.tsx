@@ -4,6 +4,24 @@ import { MachineView } from "./MachineView";
 
 /** How long Esc must be held to release the keyboard and mouse (HANDBOOK 6.5). */
 export const ESC_HOLD_MS = 800;
+/** Give up saving after this long rather than trap the visitor in a machine. */
+const SAVE_TIMEOUT_MS = 15_000;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error("Timed out")), ms);
+    p.then(
+      (v) => {
+        window.clearTimeout(timer);
+        resolve(v);
+      },
+      (e: unknown) => {
+        window.clearTimeout(timer);
+        reject(e instanceof Error ? e : new Error(String(e)));
+      },
+    );
+  });
+}
 
 /**
  * A powered-on machine with its control bar: previous/next era, restart, full screen, release input,
@@ -12,6 +30,8 @@ export const ESC_HOLD_MS = 800;
 export function Stage({
   spec,
   userImage,
+  initialState,
+  onSaveState,
   switching,
   onPrev,
   onNext,
@@ -19,6 +39,10 @@ export function Stage({
 }: {
   spec: SystemSpec;
   userImage?: File;
+  /** Resume from this state on the first boot; Restart always cold-boots. */
+  initialState?: ArrayBuffer;
+  /** Called with the machine's state before it is switched off, when it can save one. */
+  onSaveState?(state: ArrayBuffer): Promise<void>;
   switching: boolean;
   onPrev(): void;
   onNext(): void;
@@ -27,6 +51,27 @@ export function Stage({
   const stageRef = useRef<HTMLDivElement>(null);
   const machineRef = useRef<Machine | undefined>(undefined);
   const [bootNonce, setBootNonce] = useState(0);
+  const [saving, setSaving] = useState(false);
+  // After a Restart the saved state is ignored: Restart means a real cold boot.
+  const state = bootNonce === 0 ? initialState : undefined;
+
+  /** Save the machine (if it can) before leaving it, then run `leave`. Never blocks leaving for long. */
+  const leave = async (then: () => void) => {
+    const machine = machineRef.current;
+    if (saving) return;
+    if (machine?.saveState && machine.capabilities.saveState && onSaveState) {
+      setSaving(true);
+      try {
+        const snapshot = await withTimeout(machine.saveState(), SAVE_TIMEOUT_MS);
+        await onSaveState(snapshot);
+      } catch (err) {
+        console.warn("Could not save the machine's state", err);
+      } finally {
+        setSaving(false);
+      }
+    }
+    then();
+  };
   const [captured, setCaptured] = useState(false);
 
   const capture = (on: boolean) => {
@@ -69,18 +114,22 @@ export function Stage({
   return (
     <div className="stage" ref={stageRef} data-switching={switching || undefined}>
       <div className="stage-bar" role="toolbar" aria-label={`${spec.name} controls`}>
-        <button type="button" onClick={onPrev} aria-label="Previous era">
+        <button type="button" onClick={() => void leave(onPrev)} aria-label="Previous era" disabled={saving}>
           ←
         </button>
         <span className="stage-name">
           {spec.name} <span className="stage-year">{spec.year}</span>
         </span>
-        <button type="button" onClick={onNext} aria-label="Next era">
+        <button type="button" onClick={() => void leave(onNext)} aria-label="Next era" disabled={saving}>
           →
         </button>
         <span className="stage-spacer" />
         <span className="stage-hint" aria-live="polite">
-          {captured ? "Hold Esc to release keyboard and mouse" : "Click the screen to use it"}
+          {saving
+            ? "Saving where you left off…"
+            : captured
+              ? "Hold Esc to release keyboard and mouse"
+              : "Click the screen to use it"}
         </span>
         {captured && (
           <button type="button" onClick={() => capture(false)}>
@@ -93,7 +142,7 @@ export function Stage({
         <button type="button" onClick={fullscreen}>
           Full screen
         </button>
-        <button type="button" className="stage-off" onClick={onPowerOff}>
+        <button type="button" className="stage-off" onClick={() => void leave(onPowerOff)} disabled={saving}>
           Power off
         </button>
       </div>
@@ -102,6 +151,7 @@ export function Stage({
           key={`${spec.id}:${bootNonce}`}
           spec={spec}
           userImage={userImage}
+          state={state}
           onMachine={(m) => {
             machineRef.current = m;
             if (!m) setCaptured(false);

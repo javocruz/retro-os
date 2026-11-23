@@ -1,50 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ImageStore, checkImage, imageKey, type DirectoryLike } from "./image-store";
-
-/** In-memory stand-in for an OPFS directory: just enough of the API for ImageStore. */
-function memoryDir() {
-  const files = new Map<string, Uint8Array<ArrayBuffer>>();
-  const dir = {
-    async getFileHandle(name: string, opts?: { create?: boolean }) {
-      if (!files.has(name)) {
-        if (!opts?.create) throw new DOMException("missing", "NotFoundError");
-        files.set(name, new Uint8Array());
-      }
-      return {
-        async getFile() {
-          return new File([files.get(name)!], name);
-        },
-        async createWritable() {
-          const chunks: Uint8Array[] = [];
-          const sink = new WritableStream<Uint8Array | string>({
-            write(chunk) {
-              chunks.push(typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk);
-            },
-            close() {
-              files.set(name, new Uint8Array(chunks.flatMap((c) => [...c])));
-            },
-          });
-          // Like the real FileSystemWritableFileStream: usable as a pipe target or via write()/close().
-          let writer: WritableStreamDefaultWriter<Uint8Array | string> | undefined;
-          return Object.assign(sink, {
-            write: async (data: string) => {
-              writer ??= sink.getWriter();
-              await writer.write(data);
-            },
-            close: async () => {
-              writer ??= sink.getWriter();
-              await writer.close();
-            },
-          });
-        },
-      };
-    },
-    async removeEntry(name: string) {
-      if (!files.delete(name)) throw new DOMException("missing", "NotFoundError");
-    },
-  };
-  return { files, dir: dir as unknown as DirectoryLike };
-}
+import { ImageStore, checkImage, imageKey } from "./image-store";
+import { memoryDir } from "./memory-dir.test-helper";
 
 const MB = 1024 * 1024;
 

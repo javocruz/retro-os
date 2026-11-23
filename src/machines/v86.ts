@@ -6,6 +6,9 @@ import type { BootOptions, Machine, MachineCapabilities, SystemSpec, V86Engine }
  * The emulator's JS and WASM are loaded only when a PC is chosen (dynamic import: code splitting).
  * BIOS files are SeaBIOS/VGABIOS (LGPL), vendored in public/emulators/v86/ with their licence.
  */
+/** v86 states only restore into the same emulator version; part of every saved state's fingerprint. */
+export const V86_VERSION = "0.5.476";
+
 const BIOS_URL = "/emulators/v86/seabios.bin";
 const VGA_BIOS_URL = "/emulators/v86/vgabios.bin";
 
@@ -48,7 +51,13 @@ export class V86Machine implements Machine {
   #screen: HTMLElement | undefined;
   #spec: SystemSpec;
   #engine: V86Engine;
-  #onScreenClick = () => this.#emulator?.lock_mouse();
+  #onScreenClick = () => {
+    // lock_mouse is async (its .d.ts says void) and rejects when the browser refuses pointer lock, e.g.
+    // without a user gesture or in a headless browser. The guest still runs; it just won't get the mouse.
+    Promise.resolve(this.#emulator?.lock_mouse() as unknown).catch((err: unknown) =>
+      console.info("Pointer lock refused", err),
+    );
+  };
 
   constructor(spec: SystemSpec) {
     if (spec.engine.kind !== "v86") throw new Error(`${spec.id} is not a v86 system`);
