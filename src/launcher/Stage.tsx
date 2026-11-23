@@ -57,8 +57,11 @@ export function Stage({
   if (debugFlag("crash-stage")) throw new Error("Simulated crash (debug=crash-stage)");
   const stageRef = useRef<HTMLDivElement>(null);
   const machineRef = useRef<Machine | undefined>(undefined);
-  const [bootNonce, setBootNonce] = useState(0);
-  const [restartedAt, setRestartedAt] = useState<number | undefined>();
+  // Restarts belong to one system. The stage stays mounted across era switches (so full screen survives), so
+  // a restart is remembered with its system id and simply doesn't apply once another system is running.
+  const [restart, setRestart] = useState<{ id: string; count: number; at: number } | undefined>();
+  const restarted = restart?.id === spec.id ? restart : undefined;
+  const bootNonce = restarted?.count ?? 0;
   const [saving, setSaving] = useState(false);
   // After a Restart the saved state is ignored: Restart means a real cold boot.
   const state = bootNonce === 0 ? initialState : undefined;
@@ -152,10 +155,9 @@ export function Stage({
         )}
         <button
           type="button"
-          onClick={() => {
-            setRestartedAt(performance.now());
-            setBootNonce((n) => n + 1);
-          }}
+          onClick={() =>
+            setRestart({ id: spec.id, count: (restarted?.count ?? 0) + 1, at: performance.now() })
+          }
         >
           Restart
         </button>
@@ -172,7 +174,7 @@ export function Stage({
           spec={spec}
           userImage={userImage}
           state={state}
-          startedAt={bootNonce === 0 ? startedAt : restartedAt}
+          startedAt={restarted ? restarted.at : startedAt}
           onMachine={(m) => {
             machineRef.current = m;
             if (!m) setCaptured(false);

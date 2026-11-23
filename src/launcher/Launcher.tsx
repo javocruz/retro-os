@@ -262,6 +262,7 @@ export function Launcher() {
               onReset={() => undefined}
             >
               <SystemPanel
+                key={selected.id}
                 spec={selected}
                 notice={health.level === "ok" ? undefined : health}
                 byo={byoStateFor(selected.id)}

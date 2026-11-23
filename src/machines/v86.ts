@@ -202,8 +202,10 @@ export function attachBootPhases(emulator: V86Events, engine: V86Engine, onPhase
     return off;
   };
 
-  // Downloads finished: the last file's progress reaches its total. (A visitor's own file has no downloads.)
+  // Downloads finished: the last BIOS/disk file's progress reaches its total. v86 reports its own WebAssembly
+  // download (when it fetches it) as a separate list of one file, so that one is ignored.
   const offDownloads = on("download-progress", (p) => {
+    if (/\.wasm(\?|$)/.test(p.file_name)) return;
     if (p.lengthComputable && p.loaded >= p.total && p.file_index === p.file_count - 1) {
       offDownloads();
       onPhase("assets-loaded");

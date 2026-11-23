@@ -28,13 +28,19 @@ const engine: V86Engine = {
   acpi: false,
   desktopWhen: { text: "A:\\>" },
 };
-const progress = (file_index: number, file_count: number, loaded: number, total = 100) => ({
+const progress = (
+  file_index: number,
+  file_count: number,
+  loaded: number,
+  total = 100,
+  file_name = "x.bin",
+) => ({
   file_index,
   file_count,
   loaded,
   total,
   lengthComputable: true,
-  file_name: "x",
+  file_name,
 });
 const type = (fire: (e: string, a?: unknown) => void, row: number, text: string) =>
   [...text].forEach((c, col) => fire("screen-put-char", [row, col, c.charCodeAt(0)]));
@@ -45,6 +51,7 @@ describe("attachBootPhases", () => {
     const phases: BootPhase[] = [];
     attachBootPhases(emulator, engine, (p) => phases.push(p));
 
+    fire("download-progress", progress(0, 1, 100, 100, "/assets/v86-abc.wasm")); // the emulator itself: not yet
     fire("download-progress", progress(0, 3, 100)); // first file done: not yet
     fire("download-progress", progress(2, 3, 50));
     fire("download-progress", progress(2, 3, 100)); // last file done

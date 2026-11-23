@@ -108,3 +108,44 @@ test("full screen survives switching to another era", async ({ page, browserName
   await expect(page.getByRole("toolbar", { name: "NeXTSTEP 3.3 controls" })).toBeVisible();
   expect(await page.evaluate(() => document.fullscreenElement?.className)).toBe("stage");
 });
+
+test("assets-loaded waits for the BIOS and the disk, not just the emulator", async ({ page }) => {
+  await page.goto("/?system=freedos");
+  await page.getByRole("button", { name: /Power on|Resume/ }).click();
+  await expect(page.locator(".v86-text")).toContainText("A:\\>", { timeout: 30_000 });
+  const { assets, disk } = await page.evaluate(() => ({
+    assets: performance.getEntriesByName("retroos:boot:freedos:assets-loaded")[0]!.startTime,
+    disk: (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).find((r) =>
+      r.name.endsWith("/free-images/freedos722.img"),
+    )!.responseEnd,
+  }));
+  expect(assets).toBeGreaterThanOrEqual(disk - 1);
+});
+
+test("a restart doesn't follow the visitor to the next era", async ({ page }) => {
+  await page.goto("/?system=freedos");
+  await page.getByRole("button", { name: /Power on|Resume/ }).click();
+  await expect(page.locator(".machine")).toHaveAttribute("data-status", "running", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Restart" }).click();
+  await page.waitForTimeout(1_500);
+  const clickedAt = await page.evaluate(() => performance.now());
+  await page.getByRole("button", { name: "Next era" }).click();
+  await expect(page.getByRole("toolbar", { name: "NeXTSTEP 3.3 controls" })).toBeVisible();
+  const powerOn = await page.evaluate(
+    () => performance.getEntriesByName("retroos:boot:nextstep-3.3:power-on")[0]!.startTime,
+  );
+  expect(Math.abs(powerOn - clickedAt)).toBeLessThan(250);
+});
+
+test("a disk-image error doesn't carry over to another system's panel", async ({ page }) => {
+  await page.goto("/?system=windows-95");
+  await page.getByLabel("Choose disk image…").setInputFiles({
+    name: "x.img",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.alloc(5),
+  });
+  await expect(page.getByRole("alert")).toContainText("512-byte sectors");
+  await page.getByRole("option", { name: /Windows 98/ }).click();
+  await expect(page.getByRole("heading", { name: "Windows 98" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
