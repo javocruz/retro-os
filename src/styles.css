@@ -1,0 +1,17 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b0c0e;
+  --fg: #e9e6dc;
+  --muted: #a9a59a;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+.shell {
+  padding: 2rem 1rem;
+  max-width: 60rem;
+  margin: 0 auto;
+}

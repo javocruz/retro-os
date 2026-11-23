@@ -1,0 +1,41 @@
+# Project
+
+Retro OS: a browser launcher that boots the real pre-2010 operating systems (classic Mac OS, Windows 9x, NeXTSTEP)
+inside WebAssembly emulators, and lets people move between eras. HANDBOOK.md is the full brief; read the section
+you need before working on an area.
+
+# Commands
+
+- `make dev` starts the Vite dev server (http://localhost:5173). Check it isn't already running first.
+- `make test` runs the Vitest unit tests (`src/**/*.test.ts`).
+- `make check` runs lint + typecheck + tests. Run it before saying you're done.
+- `make fmt` formats with Prettier; runs after edits.
+- `make smoke` builds, serves on :4173 and runs the Playwright smoke tests (tests/smoke).
+- `bash scripts/preflight.sh` checks Node/pnpm/Python versions and stray files above this folder.
+
+# Gotchas
+
+- Node is pinned per project in `.npmrc` (`use-node-version`); run tools through `pnpm exec`, not a global `node`.
+- TypeScript stays on 6.0.x until typescript-eslint supports 7.
+- Playwright is pinned to 1.59.1 (with a pnpm override) to match the cached Chromium 1217.
+
+# Decisions
+
+- One Vite app at the repo root instead of `apps/web/` (HANDBOOK 6.6): there is only one app, and the
+  Makefile and Playwright config expect a root package.json. Folder roles are unchanged (`src/launcher`,
+  `src/machines`, `src/storage`, `src/systems.ts`).
+- Never commit disk images or ROMs, and never download Apple ROMs or Apple/Microsoft disk images. Testing uses
+  freely licensed systems (FreeDOS, small Linux builds) until the owner supplies their own images.
+- No Apple/Microsoft trademarks or logos in our own launcher branding (HANDBOOK 5).
+- Every page is served cross-origin isolated (COOP/COEP in vite.config.ts and public/_headers).
+
+# Deeper docs (read when relevant, don't preload)
+
+- HANDBOOK.md: the full brief (goals, shortlist, legal, architecture, milestones)
+- docs/SPEC.md: what v1 is and its definition of done
+- docs/RESEARCH.md: answers to the handbook's "(verify)" items; read before touching an emulator
+- docs/LEGAL.md: what may be hosted, and how
+- docs/THIRD_PARTY.md: every emulator and bundled program, with licence and source
+- docs/plans/: one plan per feature with status; update the active one as you go
+- docs/agent/quality.md: the quality bar; read before the spec and before "done"
+- docs/agent/web-testing.md: Playwright smoke and screenshots

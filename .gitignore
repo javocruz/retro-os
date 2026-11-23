@@ -1,0 +1,31 @@
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
+.DS_Store
+node_modules/
+.next/
+dist/
+build/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.venv/
+__pycache__/
+
+# Disk images and ROMs are never committed (HANDBOOK 6.6). They live in images/ locally.
+images/
+*.img
+*.dsk
+*.iso
+*.rom
+*.ROM
+*.vhd
+*.qcow2
+*.hda
+*.chd
+# Local clones of reference repos for study (M1)
+research/
