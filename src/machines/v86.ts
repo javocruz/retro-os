@@ -74,7 +74,9 @@ export async function prefetchPc(engine: V86Engine): Promise<void> {
     const disk =
       image && !prefetched.has(image)
         ? (prefetched.add(image),
-          fetch(image, { priority: "low" } as RequestInit).then((r) => r.arrayBuffer()))
+          fetch(image, { priority: "low" } as RequestInit)
+            .then((r) => r.arrayBuffer())
+            .catch(() => prefetched.delete(image))) // let a later linger try again
         : undefined;
     await Promise.all([v86Module(wasmUrl), disk]);
   } catch {

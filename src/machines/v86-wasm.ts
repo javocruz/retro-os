@@ -32,8 +32,10 @@ async function compile(
     try {
       response = await fetchImpl(url);
       if (response.ok || response.status < 500) break;
-    } catch (err) {
-      if (attempt >= delays.length) throw err;
+    } catch {
+      // Network failure: retry; after the last attempt, fall through to the clear message below.
+      response = undefined;
+      if (attempt >= delays.length) break;
     }
     if (attempt >= delays.length) break;
     await new Promise((r) => setTimeout(r, delays[attempt]));

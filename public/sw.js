@@ -34,14 +34,23 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys.filter((k) => k.startsWith("retroos-app-") && k !== APP_CACHE).map((k) => caches.delete(k)),
-        ),
-      )
-      .then(() => self.clients.claim()),
+    (async () => {
+      const current = await caches.open(APP_CACHE);
+      for (const key of await caches.keys()) {
+        if (!key.startsWith("retroos-app-") || key === APP_CACHE) continue;
+        // Hashed files the new build still uses (e.g. an unchanged emulator chunk) move to the new cache, so a
+        // PC that booted before the update still boots offline after it. The old page itself is not kept.
+        const old = await caches.open(key);
+        for (const request of await old.keys()) {
+          if (!new URL(request.url).pathname.startsWith("/assets/")) continue;
+          if (await current.match(request, MATCH)) continue;
+          const response = await old.match(request, MATCH);
+          if (response) await current.put(request, response);
+        }
+        await caches.delete(key);
+      }
+      await self.clients.claim();
+    })(),
   );
 });
 

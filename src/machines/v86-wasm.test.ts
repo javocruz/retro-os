@@ -79,3 +79,14 @@ describe("retries", () => {
     expect(missing.calls()).toBe(1);
   });
 });
+
+describe("final network failure", () => {
+  it("reports a clear message, not the browser's raw error", async () => {
+    const offline = (async () => {
+      throw new TypeError("Failed to fetch");
+    }) as unknown as typeof fetch;
+    await expect(v86Module("/v86.wasm", offline, [0, 0])).rejects.toThrow(
+      "Could not download the PC emulator (network error)",
+    );
+  });
+});
