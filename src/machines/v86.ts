@@ -1,4 +1,4 @@
-import type { V86, V86Image, V86Options } from "v86";
+import type { Event as V86Event, V86, V86Image, V86Options } from "v86";
 import type { BootOptions, Machine, MachineCapabilities, SystemSpec, V86Engine } from "./types";
 
 /**
@@ -51,6 +51,7 @@ export class V86Machine implements Machine {
   #screen: HTMLElement | undefined;
   #spec: SystemSpec;
   #engine: V86Engine;
+  #unlisten: (() => void)[] = [];
   #onScreenClick = () => {
     // lock_mouse is async (its .d.ts says void) and rejects when the browser refuses pointer lock, e.g.
     // without a user gesture or in a headless browser. The guest still runs; it just won't get the mouse.
@@ -98,16 +99,22 @@ export class V86Machine implements Machine {
     this.#emulator = emulator;
     emulator.keyboard_set_enabled(false);
 
+    // Every listener we add is removed on destroy, so v86's event bus never points back at a dead machine.
+    const listen = <T extends keyof V86Event>(event: T, fn: (arg: V86Event[T]) => void) => {
+      emulator.add_listener(event, fn);
+      this.#unlisten.push(() => emulator.remove_listener(event, fn));
+    };
+
     await new Promise<void>((resolve, reject) => {
       signal?.addEventListener("abort", () => reject(new DOMException("Boot cancelled", "AbortError")));
-      emulator.add_listener("download-progress", (p) => {
+      listen("download-progress", (p) => {
         if (!p.lengthComputable || p.total === 0) return;
         const fileShare = 1 / p.file_count;
         const overall = (p.file_index + p.loaded / p.total) * fileShare;
         onProgress(0.1 + overall * 0.8, `Loading ${p.file_name}`);
       });
-      emulator.add_listener("download-error", (e) => reject(new Error(`Could not load ${e.file_name}`)));
-      emulator.add_listener("emulator-started", () => {
+      listen("download-error", (e) => reject(new Error(`Could not load ${e.file_name}`)));
+      listen("emulator-started", () => {
         onProgress(1, "Running");
         resolve();
       });
@@ -141,8 +148,31 @@ export class V86Machine implements Machine {
     this.#screen?.removeEventListener("click", this.#onScreenClick);
     const emulator = this.#emulator;
     this.#emulator = undefined;
-    if (emulator) await emulator.destroy();
+    for (const unlisten of this.#unlisten.splice(0)) unlisten();
+    if (emulator) {
+      releaseAudio(emulator);
+      await emulator.destroy();
+    }
     this.#screen?.remove();
     this.#screen = undefined;
+  }
+}
+
+/**
+ * Work around a leak: Chrome keeps v86's AudioWorkletNode alive as a "pending activity" even after its
+ * AudioContext is closed, and the node's port handler holds v86's event bus and through it the whole machine
+ * (tens to hundreds of MB of guest RAM per switch). Dropping the handler and disconnecting the node breaks
+ * that chain. These are v86 internals, so every step is optional.
+ */
+function releaseAudio(emulator: V86) {
+  type Dac = { node_processor?: { port?: MessagePort; disconnect?: () => void } };
+  const speaker = (emulator as unknown as { speaker_adapter?: { dac?: Dac } }).speaker_adapter;
+  const node = speaker?.dac?.node_processor;
+  if (!node) return;
+  if (node.port) node.port.onmessage = null;
+  try {
+    node.disconnect?.();
+  } catch {
+    // Already disconnected.
   }
 }
