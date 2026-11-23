@@ -1,0 +1,183 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SYSTEMS_BY_ID } from "../systems";
+import { ImageStore, canPersistImages } from "../storage/image-store";
+import { AboutContent, Dialog, LegalContent } from "./Dialogs";
+import { Stage } from "./Stage";
+import { SystemPanel, type ByoState } from "./SystemPanel";
+import { Timeline } from "./Timeline";
+import { neighbour, systemFromSearch } from "./timeline-layout";
+
+/** Length of the CRT switch-off animation; must match `--crt-off` in styles.css. */
+const CRT_OFF_MS = 420;
+
+const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export function Launcher() {
+  const [selectedId, setSelectedId] = useState(() => systemFromSearch(window.location.search));
+  const [poweredId, setPoweredId] = useState<string | undefined>();
+  const [switching, setSwitching] = useState(false);
+  const [byo, setByo] = useState<Record<string, ByoState>>({});
+  const [dialog, setDialog] = useState<"about" | "legal" | undefined>();
+  const store = useMemo(() => (canPersistImages() ? new ImageStore() : undefined), []);
+  const switchTimer = useRef<number | undefined>(undefined);
+
+  const selected = SYSTEMS_BY_ID.get(selectedId)!;
+  const powered = poweredId ? SYSTEMS_BY_ID.get(poweredId) : undefined;
+
+  // Deep links select a system; they never boot it (a Mac needs a real click, see docs/RESEARCH.md).
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("system", selectedId);
+    window.history.replaceState(null, "", url);
+  }, [selectedId]);
+
+  // Look for a previously saved disk image when a bring-your-own system is selected. Until the answer
+  // arrives the system has no entry in `byo`, which byoStateFor() shows as "loading".
+  const lookedUp = useRef(new Set<string>());
+  useEffect(() => {
+    const id = selectedId;
+    if (SYSTEMS_BY_ID.get(id)?.distribution !== "bring-your-own" || !store || lookedUp.current.has(id))
+      return;
+    lookedUp.current.add(id);
+    store
+      .get(id)
+      .then((found) =>
+        setByo((b) => ({
+          ...b,
+          [id]:
+            b[id] ??
+            (found
+              ? { kind: "ready", file: found.file, meta: found.meta, persisted: true }
+              : { kind: "none" }),
+        })),
+      )
+      .catch(() => setByo((b) => ({ ...b, [id]: b[id] ?? { kind: "none" } })));
+  }, [selectedId, store]);
+
+  const byoStateFor = (id: string): ByoState =>
+    byo[id] ??
+    (store && SYSTEMS_BY_ID.get(id)?.distribution === "bring-your-own"
+      ? { kind: "loading" }
+      : { kind: "none" });
+
+  useEffect(() => () => window.clearTimeout(switchTimer.current), []);
+
+  const userImageFor = (id: string) => {
+    const state = byo[id];
+    return state?.kind === "ready" ? state.file : undefined;
+  };
+
+  const canBoot = useCallback(
+    (id: string) => SYSTEMS_BY_ID.get(id)?.distribution !== "bring-your-own" || byo[id]?.kind === "ready",
+    [byo],
+  );
+
+  /** Run `then` after the CRT switch-off animation (instantly with reduced motion). */
+  const afterSwitchOff = (then: () => void) => {
+    if (!poweredId || prefersReducedMotion()) {
+      then();
+      return;
+    }
+    setSwitching(true);
+    window.clearTimeout(switchTimer.current);
+    switchTimer.current = window.setTimeout(() => {
+      setSwitching(false);
+      then();
+    }, CRT_OFF_MS);
+  };
+
+  const powerOn = (id: string) => {
+    setSelectedId(id);
+    if (!canBoot(id)) {
+      // Bring-your-own system without an image: show its panel so the visitor can pick one.
+      afterSwitchOff(() => setPoweredId(undefined));
+      return;
+    }
+    afterSwitchOff(() => setPoweredId(id));
+  };
+
+  const step = (dir: -1 | 1) => {
+    if (!poweredId) return;
+    powerOn(neighbour(poweredId, dir).id);
+  };
+
+  const pickImage = async (file: File) => {
+    const id = selectedId;
+    if (!store) {
+      setByo((b) => ({ ...b, [id]: { kind: "ready", file, persisted: false } }));
+      return;
+    }
+    setByo((b) => ({ ...b, [id]: { kind: "saving", name: file.name } }));
+    try {
+      const meta = await store.save(id, file);
+      const saved = await store.get(id);
+      setByo((b) => ({ ...b, [id]: { kind: "ready", file: saved?.file ?? file, meta, persisted: true } }));
+    } catch (err) {
+      // Storage full or blocked: still let them boot this visit.
+      console.warn("Could not keep the disk image", err);
+      setByo((b) => ({ ...b, [id]: { kind: "ready", file, persisted: false } }));
+    }
+  };
+
+  const forgetImage = async () => {
+    const id = selectedId;
+    await store?.remove(id);
+    setByo((b) => ({ ...b, [id]: { kind: "none" } }));
+  };
+
+  return (
+    <div className="app">
+      <header className="top">
+        <p className="wordmark">
+          Retro<span>OS</span>
+        </p>
+        <p className="tagline">Real operating systems, 1984 to 2009, running in your browser.</p>
+        <nav className="top-nav" aria-label="Site">
+          <button type="button" className="link-button" onClick={() => setDialog("about")}>
+            About
+          </button>
+          <button type="button" className="link-button" onClick={() => setDialog("legal")}>
+            Legal
+          </button>
+        </nav>
+      </header>
+
+      <p className="small-screen-note">
+        These machines want a keyboard and a mouse. Try System 1 or FreeDOS here, or come back on a computer.
+      </p>
+
+      <main className="main">
+        {powered ? (
+          <Stage
+            spec={powered}
+            userImage={userImageFor(powered.id)}
+            switching={switching}
+            onPrev={() => step(-1)}
+            onNext={() => step(1)}
+            onPowerOff={() => afterSwitchOff(() => setPoweredId(undefined))}
+          />
+        ) : (
+          <div className="monitor" data-switching={switching || undefined}>
+            <SystemPanel
+              key={selected.id}
+              spec={selected}
+              byo={byoStateFor(selected.id)}
+              onPowerOn={() => powerOn(selected.id)}
+              onPickImage={(f) => void pickImage(f)}
+              onForgetImage={() => void forgetImage()}
+            />
+          </div>
+        )}
+      </main>
+
+      <Timeline selectedId={selectedId} poweredId={poweredId} onSelect={setSelectedId} onPowerOn={powerOn} />
+
+      <Dialog open={dialog === "about"} title="About" onClose={() => setDialog(undefined)}>
+        <AboutContent />
+      </Dialog>
+      <Dialog open={dialog === "legal"} title="Legal" onClose={() => setDialog(undefined)}>
+        <LegalContent />
+      </Dialog>
+    </div>
+  );
+}

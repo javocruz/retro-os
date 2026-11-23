@@ -4,15 +4,18 @@
 > skill with the owner to confirm or change it; until then, treat the "Open questions" as unanswered.
 
 ## One-liner
+
 A launcher in the browser where you pick an era on a timeline and the real operating system from that era
 boots in an emulator, with its own desktop, apps and quirks.
 
 ## Users and problem
+
 People who grew up with these machines (nostalgia), people who never saw them (curiosity, students of design
 and computing history), and the owner's portfolio. Today you either watch screenshots (Version Museum) or set up
 a VM (Virtual OS Museum). We make it one click.
 
 ## Demo flow
+
 1. Open the site: a dark launcher with a 1984 → 2009 timeline, Apple systems above the line, PCs below.
 2. Move along the timeline with the mouse, arrow keys or scroll wheel; each card shows year, name and one line.
 3. Pick Mac OS 8.1 and press "Power on": the screen switches off like a CRT and the real Mac OS boots.
@@ -22,6 +25,7 @@ a VM (Virtual OS Museum). We make it one click.
 7. Pick FreeDOS or KolibriOS: a real PC boots with nothing to supply.
 
 ## Scope
+
 - In (v1): timeline launcher; System 1, System 7.5.3, Mac OS 8.1, Mac OS 9.2.2 (embed); FreeDOS, KolibriOS
   (hosted); Windows 3.1, 95, 98 (bring your own image); switching without reload; overlay bar; about and legal
   pages; phone fallback.
@@ -29,12 +33,14 @@ a VM (Virtual OS Museum). We make it one click.
 - Out: accounts, uploads to our servers, systems after 2009, Vista/7 (video fallback later).
 
 ## Constraints
+
 - We host no Apple or Microsoft software (docs/LEGAL.md).
 - Cross-origin isolated pages (COOP/COEP) for SharedArrayBuffer.
 - A Mac only boots after a real click (docs/RESEARCH.md).
 - Launcher JavaScript under 200 KB before an emulator is chosen.
 
 ## Definition of done
+
 - [ ] Each v1 system boots from the launcher with a real click, in Chromium, Firefox and Safari.
 - [ ] Switching between two systems ten times leaves memory close to the launcher baseline.
 - [ ] A bring-your-own image survives a reload (stored in OPFS) and can be removed.
@@ -44,6 +50,7 @@ a VM (Virtual OS Museum). We make it one click.
 - [ ] `make check` and `make smoke` pass in CI.
 
 ## Open questions
+
 - Name and domain (D5).
 - Takedown contact address.
 - OK to depend on Infinite Mac's embed for every Apple system (D3)?

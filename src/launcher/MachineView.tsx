@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createMachine, type Machine, type SystemSpec } from "../machines";
+import { observeFit } from "./fit";
 
 export type BootStatus =
   | { kind: "booting"; progress: number; label: string }
@@ -7,44 +8,46 @@ export type BootStatus =
   | { kind: "error"; message: string };
 
 /**
- * Hosts one machine at a time. Boots on mount, destroys on unmount or when the system changes, so a
- * switch never leaves the previous emulator running (HANDBOOK 6.5, "Memory").
+ * Hosts one machine. Boots on mount, destroys on unmount or when the system changes, so a switch never
+ * leaves the previous emulator running (HANDBOOK 6.5, "Memory"). Remount with a new `key` to restart.
  */
 export function MachineView({
   spec,
   userImage,
-  onStatus,
   onMachine,
 }: {
   spec: SystemSpec;
   userImage?: File;
-  onStatus?(status: BootStatus): void;
   onMachine?(machine: Machine | undefined): void;
 }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const fitRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<BootStatus>({ kind: "booting", progress: 0, label: "Powering on" });
-  const onStatusRef = useRef(onStatus);
   const onMachineRef = useRef(onMachine);
   useEffect(() => {
-    onStatusRef.current = onStatus;
     onMachineRef.current = onMachine;
   });
+  useEffect(() => {
+    if (!boxRef.current || !fitRef.current) return;
+    return observeFit(boxRef.current, fitRef.current);
+  }, []);
 
   useEffect(() => {
     const host = hostRef.current;
-    if (!host) return;
+    const box = boxRef.current;
+    if (!host || !box) return;
     const machine = createMachine(spec);
     const abort = new AbortController();
     const report = (s: BootStatus) => {
-      if (abort.signal.aborted) return;
-      setStatus(s);
-      onStatusRef.current?.(s);
+      if (!abort.signal.aborted) setStatus(s);
     };
     report({ kind: "booting", progress: 0, label: "Powering on" });
     onMachineRef.current?.(machine);
     machine
       .boot({
         container: host,
+        viewport: { width: box.clientWidth, height: box.clientHeight },
         userImage,
         signal: abort.signal,
         onProgress: (progress, label) => report({ kind: "booting", progress, label }),
@@ -62,8 +65,10 @@ export function MachineView({
   }, [spec, userImage]);
 
   return (
-    <div className="machine" data-status={status.kind}>
-      <div ref={hostRef} className="machine-host" />
+    <div className="machine" data-status={status.kind} ref={boxRef}>
+      <div className="machine-fit" ref={fitRef}>
+        <div ref={hostRef} className="machine-host" />
+      </div>
       {status.kind === "booting" && (
         <div className="machine-progress" role="status" aria-live="polite">
           <span>{status.label}</span>
@@ -72,9 +77,8 @@ export function MachineView({
       )}
       {status.kind === "error" && (
         <div className="machine-error" role="alert">
-          <p>
-            {spec.name} could not start: {status.message}
-          </p>
+          <p className="machine-error-title">{spec.name} could not start.</p>
+          <p>{status.message}</p>
         </div>
       )}
     </div>

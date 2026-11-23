@@ -14,3 +14,16 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: make check
       - run: pnpm build
+
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      # Free test systems (FreeDOS boots for real in the smoke test).
+      - run: make images
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test tests/smoke
+        env:
+          CI: "1"

@@ -63,12 +63,9 @@ export class InfiniteMacMachine implements Machine {
     this.#engine = spec.engine;
   }
 
-  boot({ container, onProgress, signal }: BootOptions): Promise<void> {
+  boot({ container, viewport, onProgress, signal }: BootOptions): Promise<void> {
     const { width, height } = this.#engine.screen;
-    const scale = integerScale(this.#engine.screen, {
-      width: container.clientWidth || width,
-      height: container.clientHeight || height,
-    });
+    const scale = integerScale(this.#engine.screen, viewport ?? { width, height });
     const iframe = document.createElement("iframe");
     iframe.src = buildEmbedUrl(this.#engine, scale);
     iframe.width = String(width * scale);

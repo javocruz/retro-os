@@ -4,7 +4,10 @@ import { test } from "@playwright/test";
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
-const screens: { name: string; path: string }[] = [{ name: "home", path: "/" }];
+const screens: { name: string; path: string }[] = [
+  { name: "launcher", path: "/?system=macos-8.1" },
+  { name: "bring-your-own", path: "/?system=windows-98" },
+];
 
 for (const width of [390, 1440]) {
   for (const s of screens) {

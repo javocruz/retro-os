@@ -1,50 +1,692 @@
+/* Tokens: a dark control room, amber phosphor for the one accent, monospace for anything that is data. */
 :root {
   color-scheme: dark;
-  --bg: #0b0c0e;
-  --fg: #e9e6dc;
-  --muted: #a9a59a;
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  --bg: #0c0d0f;
+  --panel: #15171b;
+  --panel-2: #1c1f24;
+  --line: #2c3038;
+  --fg: #ece7da;
+  --muted: #a8a397;
+  --accent: #ffb84d;
+  --accent-ink: #1d1404;
+  --mac: #9cc3ff;
+  --pc: #ffb84d;
+  --danger: #ff8a7a;
+  --radius: 6px;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --crt-on: 520ms;
+  --crt-off: 420ms;
+  font-family: var(--sans);
+  line-height: 1.5;
 }
+
+* {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
 }
-.shell {
-  padding: 2rem 1rem;
-  max-width: 60rem;
-  margin: 0 auto;
+
+a {
+  color: var(--accent);
 }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0.25rem 0;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.link-button:hover {
+  color: var(--fg);
+}
+
+/* Layout: header, stage, timeline. Full height on computers; scrolls naturally on small screens. */
+.app {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  /* minmax(0, …): without it the column grows to the 3,500px timeline track and the page scrolls sideways. */
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100dvh;
+  height: 100dvh;
+}
+
+/* Explicit rows: the phone note is display:none on computers, and auto-placement would then shift the
+   timeline into the stretchy 1fr row. */
+.top {
+  grid-row: 1;
+}
+.small-screen-note {
+  grid-row: 2;
+}
+.main {
+  grid-row: 3;
+}
+.timeline {
+  grid-row: 4;
+}
+
+.top {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.9rem 1rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+.wordmark {
+  margin: 0;
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: 0.02em;
+}
+.wordmark span {
+  color: var(--accent);
+  margin-left: 0.15em;
+}
+.tagline {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.top-nav {
+  margin-left: auto;
+  display: flex;
+  gap: 1rem;
+}
+
+.small-screen-note {
+  display: none;
+  margin: 0;
+  padding: 0.6rem 1rem;
+  background: var(--panel-2);
+  color: var(--fg);
+  font-size: 0.9rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.main {
+  min-height: 0;
+  padding: 1rem;
+  display: flex;
+}
+
+/* The monitor: the "screen off" glass that holds the selected system's panel. */
+.monitor {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 40%, #16191e 0%, #0a0b0d 70%);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  padding: 1.5rem 1rem;
+}
+.monitor::after {
+  /* Faint scanlines on the glass only; never over a running machine's real pixels. */
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 3px);
+}
+
+.panel {
+  position: relative;
+  z-index: 1;
+  max-width: 34rem;
+  width: 100%;
+  animation: crt-on var(--crt-on) ease-out both;
+}
+.monitor[data-switching] .panel {
+  animation: crt-off var(--crt-off) ease-in forwards;
+}
+.panel-meta {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.panel-title {
+  margin: 0.2rem 0 0.5rem;
+  font-family: var(--mono);
+  font-size: clamp(1.7rem, 4vw, 2.6rem);
+  line-height: 1.1;
+}
+.panel-notes {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+}
+.panel-caveat {
+  margin: 0 0 0.75rem;
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+.panel-credit {
+  margin: 0.9rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.power {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+  padding: 0.7rem 1.3rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 1rem;
+  box-shadow: 0 0 24px rgb(255 184 77 / 0.25);
+}
+.power:hover {
+  box-shadow: 0 0 32px rgb(255 184 77 / 0.45);
+}
+.power:disabled {
+  background: var(--panel-2);
+  color: var(--muted);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.power-glyph {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  position: relative;
+}
+.power-glyph::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -0.3rem;
+  width: 2px;
+  height: 0.55rem;
+  background: currentColor;
+  transform: translateX(-50%);
+}
+
+/* Bring your own disk image */
+.byo {
+  margin: 0.5rem 0 0.25rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 0.02);
+  font-size: 0.95rem;
+}
+.byo p {
+  margin: 0 0 0.6rem;
+}
+.byo-ready {
+  border-style: solid;
+}
+.file-button {
+  display: inline-block;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  color: var(--accent);
+  font-family: var(--mono);
+  cursor: pointer;
+}
+input:focus-visible + .file-button,
+.file-button:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.byo-error {
+  color: var(--danger);
+  margin-top: 0.6rem !important;
+}
+.byo-help {
+  margin-top: 0.6rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.byo-help summary {
+  cursor: pointer;
+}
+.byo-help code {
+  font-size: 0.85em;
+}
+
+/* Stage: a powered-on machine and its control bar */
+.stage {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.stage:fullscreen {
+  background: #000;
+  padding: 0.5rem;
+}
+.stage-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+}
+.stage-bar button {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.3rem 0.65rem;
+}
+.stage-bar button:hover {
+  border-color: var(--muted);
+}
+.stage-name {
+  font-weight: 700;
+  padding: 0 0.25rem;
+}
+.stage-year {
+  color: var(--muted);
+  font-weight: 400;
+}
+.stage-spacer {
+  flex: 1;
+}
+.stage-hint {
+  color: var(--muted);
+}
+.stage-off {
+  color: var(--accent) !important;
+}
+.stage-screen {
+  flex: 1;
+  min-height: 0;
+  background: #000;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.stage-screen .machine {
+  animation: crt-on var(--crt-on) ease-out both;
+}
+.stage[data-switching] .stage-screen .machine {
+  animation: crt-off var(--crt-off) ease-in forwards;
+}
+
 .machine {
   position: relative;
-  margin-top: 1rem;
-  min-height: 480px;
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
   display: grid;
   place-items: center;
-  background: #000;
+  overflow: hidden;
+}
+.machine-fit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  transform-origin: center;
+  line-height: 0;
 }
 .machine-host {
-  width: 100%;
-  height: 70vh;
-  display: grid;
-  place-items: center;
+  display: inline-block;
 }
 .machine-frame {
   border: 0;
   display: block;
 }
+.v86-screen {
+  display: inline-block;
+}
 .v86-screen canvas {
+  display: block;
   image-rendering: pixelated;
 }
 .v86-text {
   white-space: pre;
-  font: 14px monospace;
-  line-height: 14px;
-  color: #ddd;
+  font: 14px/14px monospace;
+  color: #d8d8d8;
 }
 .machine-progress,
 .machine-error {
   position: absolute;
-  inset: auto 0 1rem 0;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 0.4rem;
+  justify-items: center;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--muted);
+  line-height: 1.4;
   text-align: center;
+  width: min(28rem, 90%);
+}
+.machine-progress progress {
+  width: 14rem;
+  accent-color: var(--accent);
+}
+.machine-error {
+  top: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  color: var(--fg);
+}
+.machine-error-title {
+  color: var(--danger);
+  font-weight: 700;
+}
+.machine-error p {
+  margin: 0;
+}
+
+/* Timeline */
+.timeline {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+/* Rail labels live in their own gutter so cards never slide under them. */
+.timeline-rails {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  align-items: center;
+  padding: 0 0.5rem 0 0.75rem;
+  border-right: 1px solid var(--line);
+}
+.rail-label {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  justify-self: center;
+}
+.rail-label-apple {
+  color: var(--mac);
+}
+.rail-label-pc {
+  color: var(--pc);
+}
+.timeline-scroller {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  /* Edge fade: the cue that this strip scrolls sideways. */
+  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+}
+.timeline-track {
+  position: relative;
+  height: 196px;
+}
+.timeline-axis {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: var(--line);
+}
+.tick {
+  position: absolute;
+  top: -3px;
+  width: 1px;
+  height: 7px;
+  background: var(--line);
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+.tick-major {
+  height: 9px;
+  top: -4px;
+  background: var(--muted);
+}
+.tick:not(:empty) {
+  width: auto;
+  height: auto;
+  top: -0.6rem;
+  padding: 0 0.35rem;
+  background: var(--panel);
+  transform: translateX(-50%);
+  line-height: 1.2rem;
+}
+
+.card {
+  position: absolute;
+  transform: translateX(-50%);
+  width: 122px;
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.45rem 0.55rem;
+  text-align: left;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  transition:
+    border-color 120ms,
+    transform 120ms,
+    background 120ms;
+}
+.card::before {
+  /* Stem to the axis */
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 1px;
+  height: 14px;
+  background: var(--line);
+}
+.card-apple {
+  bottom: calc(50% + 14px);
+}
+.card-apple::before {
+  top: 100%;
+}
+.card-pc {
+  top: calc(50% + 14px);
+}
+.card-pc::before {
+  bottom: 100%;
+}
+.card:hover {
+  border-color: var(--muted);
+}
+.card[data-selected] {
+  border-color: var(--accent);
+  background: #241d12;
+}
+.card-apple[data-selected] {
+  transform: translate(-50%, -3px);
+}
+.card-pc[data-selected] {
+  transform: translate(-50%, 3px);
+}
+.card[data-powered]::after {
+  content: "";
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6dff8a;
+  box-shadow: 0 0 6px #6dff8a;
+}
+.card-year {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.card-apple .card-year {
+  color: var(--mac);
+}
+.card-pc .card-year {
+  color: var(--pc);
+}
+.card-name {
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.card-badge {
+  justify-self: start;
+  margin-top: 0.15rem;
+  padding: 0 0.3rem;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  color: var(--muted);
+}
+
+/* Dialogs */
+.dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--fg);
+}
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.65);
+}
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.dialog-head h2 {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 1.05rem;
+}
+.dialog-head button {
+  background: none;
+  border: 0;
+  font-size: 1.4rem;
+  line-height: 1;
+  padding: 0.2rem 0.5rem;
+}
+.dialog-body {
+  padding: 0.25rem 1rem 1rem;
+}
+.dialog-body h3 {
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin: 1.1rem 0 0.4rem;
+}
+.dialog-body ul {
+  padding-left: 1.1rem;
+  margin: 0;
+}
+.dialog-body li {
+  margin-bottom: 0.4rem;
+}
+
+/* CRT: power on draws a line that opens into the picture; power off collapses it to a dot. */
+@keyframes crt-on {
+  0% {
+    transform: scale(0.6, 0.004);
+    filter: brightness(4);
+    opacity: 0;
+  }
+  35% {
+    transform: scale(1, 0.004);
+    filter: brightness(3);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1, 1);
+    filter: brightness(1);
+  }
+}
+@keyframes crt-off {
+  0% {
+    transform: scale(1, 1);
+    filter: brightness(1);
+    opacity: 1;
+  }
+  55% {
+    transform: scale(1, 0.004);
+    filter: brightness(3);
+  }
+  100% {
+    transform: scale(0, 0.004);
+    filter: brightness(5);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .stage-screen .machine,
+  .monitor[data-switching] .panel,
+  .stage[data-switching] .stage-screen .machine {
+    animation: none;
+  }
+  .card {
+    transition: none;
+  }
+}
+
+/* Small or touch-only screens: let the page scroll, and say these machines want a computer. */
+@media (max-width: 700px), (pointer: coarse) {
+  .small-screen-note {
+    display: block;
+  }
+}
+@media (max-width: 700px) {
+  .app {
+    height: auto;
+  }
+  .tagline {
+    display: none;
+  }
+  .main {
+    padding: 0.75rem;
+    min-height: 60vh;
+  }
+  .stage-hint {
+    display: none;
+  }
 }

@@ -1,6 +1,8 @@
 // Browser smoke test: one test.step per SPEC demo-flow step, named "N ...".
-// Tests use reduced motion so axe doesn't measure contrast mid-animation.
-import { test } from "@playwright/test";
+// Tests use reduced motion so axe doesn't measure contrast mid-animation (and the CRT effect is skipped).
+// FreeDOS really boots here (v86 + the hosted free image: run `make images` first). Mac systems need
+// infinitemac.org, so their test only runs with EMBED=1.
+import { expect, test } from "@playwright/test";
 import { expectNoHorizontalScroll, expectNoSeriousA11y, watchProblems } from "./helpers";
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -8,12 +10,85 @@ test.use({ contextOptions: { reducedMotion: "reduce" } });
 test("demo flow", async ({ page }) => {
   const { assertClean } = watchProblems(page);
 
-  await test.step("1 open the app", async () => {
+  await test.step("1 open the launcher", async () => {
     await page.goto("/");
-    await expectNoSeriousA11y(page, "home");
+    await expect(page.getByRole("heading", { name: "Mac OS 8.1" })).toBeVisible();
+    await expect(page.getByRole("listbox", { name: "Systems" })).toBeVisible();
+    await expect(page).toHaveURL(/system=macos-8\.1/);
+    await expectNoSeriousA11y(page, "launcher");
   });
 
-  // await test.step("2 <action from SPEC step 2>", async () => { ... });
+  await test.step("2 move along the timeline with the keyboard", async () => {
+    await page.getByRole("option", { name: /Mac OS 8\.1/ }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("option", { selected: true })).toHaveAccessibleName(/Windows 98/);
+    await expect(page.getByRole("heading", { name: "Windows 98" })).toBeVisible();
+    await page.keyboard.press("Home");
+    await expect(page.getByRole("heading", { name: "System 1" })).toBeVisible();
+  });
+
+  await test.step("3 power on FreeDOS and see it boot", async () => {
+    await page.getByRole("option", { name: /FreeDOS/ }).click();
+    await page.getByRole("button", { name: "Power on" }).click();
+    await expect(page.getByRole("toolbar", { name: "FreeDOS controls" })).toBeVisible();
+    await expect(page.locator(".v86-text")).toContainText("FreeDOS", { timeout: 30_000 });
+    await expect(page.getByRole("option", { name: /FreeDOS.*running/ })).toBeVisible();
+  });
+
+  await test.step("4 power off returns to the panel", async () => {
+    await page.getByRole("button", { name: "Power off" }).click();
+    await expect(page.getByRole("heading", { name: "FreeDOS" })).toBeVisible();
+    await expect(page.locator(".v86-screen")).toHaveCount(0);
+  });
+
+  await test.step("5 bring your own disk image", async () => {
+    await page.getByRole("option", { name: /Windows 98/ }).click();
+    const power = page.getByRole("button", { name: "Power on" });
+    await expect(power).toBeDisabled();
+
+    // A wrong pick is refused with a reason.
+    await page.getByLabel("Choose disk image…").setInputFiles({
+      name: "win98.zip",
+      mimeType: "application/zip",
+      buffer: Buffer.alloc(4 * 1024 * 1024),
+    });
+    await expect(page.getByRole("alert")).toContainText("archive");
+
+    // A plausible image is kept and enables Power on. (Blank, so the BIOS reports no bootable disk.)
+    await page.getByLabel("Choose disk image…").setInputFiles({
+      name: "blank.img",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.alloc(4 * 1024 * 1024),
+    });
+    await expect(page.locator(".byo-ready")).toContainText("Using blank.img");
+    await expect(power).toBeEnabled();
+    await power.click();
+    await expect(page.locator(".machine")).toHaveAttribute("data-status", "running", { timeout: 30_000 });
+    await page.getByRole("button", { name: "Power off" }).click();
+  });
+
+  await test.step("6 the image survives a reload, then can be forgotten", async () => {
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Windows 98" })).toBeVisible();
+    await expect(page.locator(".byo-ready")).toContainText("Using blank.img");
+    await page.getByRole("button", { name: "Forget this image" }).click();
+    await expect(page.getByLabel("Choose disk image…")).toBeAttached();
+    await expect(page.getByRole("button", { name: "Power on" })).toBeDisabled();
+  });
+
+  await test.step("7 about and legal dialogs", async () => {
+    await page.getByRole("button", { name: "About" }).click();
+    const about = page.getByRole("dialog", { name: "About" });
+    await expect(about).toContainText("Infinite Mac");
+    await expectNoSeriousA11y(page, "about dialog");
+    await page.keyboard.press("Escape");
+    await expect(about).toBeHidden();
+    await page.getByRole("button", { name: "Legal" }).click();
+    await expect(page.getByRole("dialog", { name: "Legal" })).toContainText(
+      "We host no Apple or Microsoft software",
+    );
+    await page.getByRole("button", { name: "Close" }).click();
+  });
 
   assertClean();
 });
@@ -21,16 +96,22 @@ test("demo flow", async ({ page }) => {
 test("phone layout", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await expect(page.getByText("These machines want a keyboard and a mouse.")).toBeVisible();
   await expectNoHorizontalScroll(page);
-  await expectNoSeriousA11y(page, "home 390px");
+  await expectNoSeriousA11y(page, "launcher 390px");
 });
 
-// Edge cases judges try (fill these in instead of writing throwaway scripts outside the repo):
-test.fixme("edge cases: undo, empty states, failure paths", async ({ page }) => {
-  const { assertClean } = watchProblems(page);
-  await page.goto("/");
-  // delete or complete something, then Undo restores it
-  // every list's empty state is designed and has a next action
-  // a failing action (copy, save, network) shows a recoverable error
-  assertClean();
+test("a deep link selects a system but never boots it", async ({ page }) => {
+  await page.goto("/?system=macos-9.2.2");
+  await expect(page.getByRole("heading", { name: "Mac OS 9.2.2" })).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.goto("/?system=not-a-system");
+  await expect(page.getByRole("heading", { name: "Mac OS 8.1" })).toBeVisible();
+});
+
+test("a Mac boots through the Infinite Mac embed", async ({ page }) => {
+  test.skip(!process.env.EMBED, "needs infinitemac.org; run with EMBED=1");
+  await page.goto("/?system=system-1");
+  await page.getByRole("button", { name: "Power on" }).click();
+  await expect(page.locator(".machine")).toHaveAttribute("data-status", "running", { timeout: 60_000 });
 });

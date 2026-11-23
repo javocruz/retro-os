@@ -24,6 +24,8 @@ export interface Machine {
 
 export type BootOptions = {
   container: HTMLElement;
+  /** Space available for the guest screen, so adapters can pick a crisp integer scale. */
+  viewport?: { width: number; height: number };
   onProgress(p: number, label: string): void;
   /** A state from `saveState()` to resume instead of cold-booting. */
   state?: ArrayBuffer;
