@@ -1,7 +1,7 @@
-# RetroOS roadmap: from working v1 to the best version
+# TestOS roadmap: from working v1 to the best version
 
 Status: **proposed, waiting for the owner's OK** (2026-11-23). Decisions D1-D4 are approved as recommended in
-docs/RESEARCH.md; the name is RetroOS.
+docs/RESEARCH.md; the name is TestOS (renamed from RetroOS on 2026-11-23).
 
 ## Where we are
 
@@ -161,7 +161,7 @@ Groundwork the later milestones rely on.
 
 - **13.1 Cloudflare Pages:** production, a preview for every PR, headers checked automatically on the preview
   URL, smoke tests run against it (`BASE_URL`). (M)
-- **13.2 Domain:** your choice (RetroOS shares its name with hobby projects such as RetrOS-32, so pick something
+- **13.2 Domain:** your choice (TestOS is a generic name, so pick something
   distinctive), plus share-card image, meta tags and sitemap. (S)
 - **13.3 Analytics (your decision):** Cloudflare Web Analytics is cookieless and needs no consent banner;
   anything else needs a privacy review. (S)
@@ -183,7 +183,7 @@ Removes the single biggest dependency (D3's main con) without hosting Apple code
 
 ---
 
-## Should RetroOS be written in Rust?
+## Should TestOS be written in Rust?
 
 **No for the app; maybe later for one tool.**
 

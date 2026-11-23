@@ -215,7 +215,7 @@ export function Launcher() {
     <div className="app">
       <header className="top">
         <p className="wordmark">
-          Retro<span>OS</span>
+          Test<span>OS</span>
         </p>
         <p className="tagline">Real operating systems, 1984 to 2009, running in your browser.</p>
         <nav className="top-nav" aria-label="Site">

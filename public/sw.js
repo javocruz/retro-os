@@ -1,4 +1,4 @@
-// RetroOS service worker (roadmap 9.3): repeat visits load from the browser's cache, and a PC that has booted
+// TestOS service worker (roadmap 9.3): repeat visits load from the browser's cache, and a PC that has booted
 // once keeps working offline. Hand-written on purpose: no framework, small, easy to audit.
 // The BUILD placeholder below is stamped at build time (vite.config.ts) so each release gets a fresh app cache.
 
