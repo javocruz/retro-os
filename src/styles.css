@@ -296,6 +296,9 @@ input:focus-visible + .file-button,
   padding: 0.5rem;
 }
 .stage-bar {
+  /* Above the screen: whatever a guest draws must never cover the controls. */
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -330,6 +333,9 @@ input:focus-visible + .file-button,
   color: var(--accent) !important;
 }
 .stage-screen {
+  position: relative;
+  /* A hard boundary for painting and hit-testing, so an oversized guest screen stays inside. */
+  contain: paint;
   flex: 1;
   min-height: 0;
   background: #000;

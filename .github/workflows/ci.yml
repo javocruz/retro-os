@@ -28,3 +28,9 @@ jobs:
       - run: pnpm exec playwright test tests/smoke
         env:
           CI: "1"
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7
