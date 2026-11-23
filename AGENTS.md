@@ -45,6 +45,6 @@ you need before working on an area.
 - docs/RESEARCH.md: answers to the handbook's "(verify)" items; read before touching an emulator
 - docs/LEGAL.md: what may be hosted, and how
 - docs/THIRD_PARTY.md: every emulator and bundled program, with licence and source
-- docs/plans/: one plan per feature with status; update the active one as you go
+- docs/plans/: one plan per feature with status; update the active one as you go (roadmap: 2026-11-23-retroos-roadmap.md)
 - docs/agent/quality.md: the quality bar; read before the spec and before "done"
 - docs/agent/web-testing.md: Playwright smoke and screenshots
