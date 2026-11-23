@@ -24,10 +24,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Free test systems (FreeDOS boots for real in the smoke test).
       - run: make images
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm exec playwright test tests/smoke
         env:
           CI: "1"
+          ALL_BROWSERS: "1"
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
