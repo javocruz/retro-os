@@ -26,7 +26,11 @@ systems, v86 for PCs, Windows bring-your-own, private GitHub repo javocruz/retro
   the adapter and guarded by tests/smoke/memory.spec.ts.
 - **Cross-browser**: smoke flow passes in Chromium, Firefox and WebKit (`ALL_BROWSERS=1`), Mac embed too
   (`EMBED=1`). Storage is probed by trying a write, so private sessions are told the truth.
-- Tests: 44 unit tests, 4 smoke tests (+1 network test with `EMBED=1`), screenshots in docs/screenshots/.
+- **Polish**: three things to try per system (panel + "Things to try" dropdown while running); synthesised CRT
+  sound on power-on and switch, with a Sound on/off toggle; a message when a guest shuts itself down or errors
+  after boot; the panel scrolls instead of clipping on short screens; arrows resume saved PCs.
+- Tests: 48 unit tests; smoke tests run in Chromium, Firefox and WebKit in CI (plus the leak test in Chromium);
+  `EMBED=1` boots a real Mac in all three; `make verify-clean` passes; screenshots in docs/screenshots/.
 
 ## Not done / next steps
 
@@ -38,7 +42,8 @@ systems, v86 for PCs, Windows bring-your-own, private GitHub repo javocruz/retro
 5. **M6 hosting**: Cloudflare Pages project, `public/_headers` already sets COOP/COEP; `make images` must run in
    the deploy build, or the free images go to R2.
 6. **Per-system readme / three things to try** (HANDBOOK 7.3) on each panel.
-7. Launcher bundle is 249 KB raw / 78 KB gzip; the handbook budget says "under 200 KB" without saying which.
+7. Launcher bundle is ~250 KB raw / ~79 KB gzip; the handbook budget says "under 200 KB" without saying which.
+8. Deploy: steps are in README ("Deploy"); nothing is published yet (owner's call).
 
 ## Gotchas found
 
