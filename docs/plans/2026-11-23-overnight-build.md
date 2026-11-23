@@ -20,16 +20,21 @@ systems, v86 for PCs, Windows bring-your-own, private GitHub repo javocruz/retro
   Power on, stage with prev/next, restart, full screen, release input, power off; fit-to-screen scaling; CRT
   power-on/off animation (off under reduced motion); About and Legal dialogs; deep links select but never boot;
   phone note.
-- Tests: 36 unit tests, 3 smoke tests (+1 network test with `EMBED=1`), screenshots in docs/screenshots/.
+- **Saved states**: PCs save on power off / switch and resume next time (fingerprinted to disk, memory and v86
+  version); Restart cold-boots; Start fresh discards.
+- **Memory leak fixed**: v86's AudioWorkletNode kept every switched-off machine alive (44-145 MB each); fixed in
+  the adapter and guarded by tests/smoke/memory.spec.ts.
+- **Cross-browser**: smoke flow passes in Chromium, Firefox and WebKit (`ALL_BROWSERS=1`), Mac embed too
+  (`EMBED=1`). Storage is probed by trying a write, so private sessions are told the truth.
+- Tests: 44 unit tests, 4 smoke tests (+1 network test with `EMBED=1`), screenshots in docs/screenshots/.
 
 ## Not done / next steps
 
 1. **Owner decisions**: confirm D1-D5 (docs/RESEARCH.md, end), the name (D5), and the takedown contact.
 2. **Courtesy note to Infinite Mac's maintainer** before any public launch (docs/LEGAL.md).
-3. **v86 saved states** (HANDBOOK 6.4): save on power off to OPFS, resume next time. `saveState()` already exists
-   on the adapter; needs a state store and a "cold boot" button.
-4. **Firefox and Safari** checks (only Chromium tested). Safari lacks `createWritable` on older versions:
-   `canPersistImages()` falls back to session-only, but untested.
+3. **Report the AudioWorklet leak upstream to v86** (needs the owner's OK to post): v86's
+   `SpeakerAdapter.destroy()` should clear `dac.node_processor.port.onmessage` and disconnect the node.
+4. **Real Safari** on a Mac (WebKit in Playwright passes, but it is not Safari).
 5. **M6 hosting**: Cloudflare Pages project, `public/_headers` already sets COOP/COEP; `make images` must run in
    the deploy build, or the free images go to R2.
 6. **Per-system readme / three things to try** (HANDBOOK 7.3) on each panel.
@@ -45,5 +50,7 @@ systems, v86 for PCs, Windows bring-your-own, private GitHub repo javocruz/retro
 - TypeScript 7 breaks typescript-eslint (pinned 6.0). Playwright pinned 1.59.1 for the cached Chromium 1217, and
   the CI smoke job runs on ubuntu-24.04 because 1.59 has no Ubuntu 26.04 build.
 - macOS is case-insensitive: `Timeline.tsx` and `timeline.ts` collide (logic lives in timeline-layout.ts).
+- Leak hunting: `Runtime.queryObjects` results are pinned by DevTools unless you pass an `objectGroup` and
+  release it; otherwise the probe reports its own leak.
 - The built-in browser pane, when hidden, throttles timers and animations; screenshots can catch the CRT
   animation mid-way.

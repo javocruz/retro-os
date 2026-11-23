@@ -41,13 +41,21 @@ a VM (Virtual OS Museum). We make it one click.
 
 ## Definition of done
 
-- [ ] Each v1 system boots from the launcher with a real click, in Chromium, Firefox and Safari.
-- [ ] Switching between two systems ten times leaves memory close to the launcher baseline.
-- [ ] A bring-your-own image survives a reload (stored in OPFS) and can be removed.
-- [ ] Keyboard capture has a visible way out; Esc held for a second releases it.
-- [ ] The timeline works with keyboard only, at 390 px and at 1440 px, with no horizontal page scroll.
-- [ ] Legal page, credits (Infinite Mac, v86) and takedown contact are live.
-- [ ] `make check` and `make smoke` pass in CI.
+Status as of 2026-11-23 (overnight build); "verified" means an automated test checks it.
+
+- [x] Each v1 system boots from the launcher with a real click, in Chromium, Firefox and Safari. Verified in
+      Chromium, Firefox and WebKit (Playwright) for FreeDOS and System 1; every other roster system was booted by
+      hand in Chromium. Real Safari not yet tried.
+- [x] Switching between two systems ten times leaves memory close to the launcher baseline. Verified
+      (tests/smoke/memory.spec.ts: one live emulator per boot, none after power off, JS heap flat).
+- [x] A bring-your-own image survives a reload (stored in OPFS) and can be removed. Verified in Chromium and
+      Firefox; private/ephemeral sessions can't keep files and the panel says so.
+- [x] Keyboard capture has a visible way out; Esc held for a second releases it. Verified.
+- [x] The timeline works with keyboard only, at 390 px and at 1440 px, with no horizontal page scroll. Verified
+      (arrow keys, Home/End, axe, overflow check at 390 px).
+- [ ] Legal page, credits (Infinite Mac, v86) and takedown contact are live. Credits and legal text done;
+      **takedown contact needs the owner**; not deployed yet.
+- [x] `make check` and `make smoke` pass in CI.
 
 ## Open questions
 
