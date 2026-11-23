@@ -91,8 +91,13 @@ Groundwork the later milestones rely on.
 - **9.8 Budgets in CI:** launcher JS ≤ 90 KB gzip, total first-visit bytes per free PC ≤ 2.6 MB, and
   boot-to-prompt within the targets above, with headroom for CI machines. (S)
 - **Done when:** the WebAssembly downloads once per visit, selecting a PC prefetches it, a PC that booted
-  once works offline (tested in Chromium and Firefox), and size budgets fail CI. **Built** (9.1-9.4, 9.8):
-  launcher JS 81 KB / CSS 3 KB gzip, v86 code 89 KB and WASM 374 KB on demand.
+  once works offline (tested in Chromium and Firefox), and size budgets fail CI.
+- **Built:** 9.2, 9.3, 9.4 in full. 9.1's caching rules are in `_headers`, but whether Cloudflare compresses
+  `application/wasm` is only checkable after the first deploy (M13); until then the 420 KB WASM budget assumes
+  it does. 9.3 uses stale-while-revalidate (not cache-first) for emulator files and free images, so a fixed
+  file can still be updated; a release replaces the app cache only once old tabs close. 9.8 covers size
+  budgets (launcher JS 81 KB, CSS 3 KB, v86 code 89 KB, WASM 374 KB, all gzip); the first-visit-bytes and
+  boot-time budgets are not built yet.
 
 ## M10 Robustness (M-L)
 

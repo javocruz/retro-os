@@ -1,6 +1,6 @@
 import type { Event as V86Event, V86, V86Image, V86Options } from "v86";
 import { TextScreenWatcher, type BootPhase } from "../perf/boot-timeline";
-import { v86Module, v86WasmFn } from "./v86-wasm";
+import { instantiateFrom, v86Module } from "./v86-wasm";
 import type { BootOptions, Machine, MachineCapabilities, SystemSpec, V86Engine } from "./types";
 
 /**
@@ -59,17 +59,24 @@ function loadV86Code() {
   return code;
 }
 
+/** Disk images already prefetched this visit; each is downloaded at most once. */
+const prefetched = new Set<string>();
+
 /**
  * Warm everything a PC needs before Power on (roadmap 9.4): the emulator code, its compiled WebAssembly and
- * the hosted disk. Best effort: failures are ignored here and surface normally at boot.
+ * the hosted disk. The disk body is read to the end, so the download completes and lands in the browser's
+ * caches instead of being abandoned half-way. Best effort: failures are ignored here and surface at boot.
  */
 export async function prefetchPc(engine: V86Engine): Promise<void> {
   try {
     const { wasmUrl } = await loadV86Code();
-    await Promise.all([
-      v86Module(wasmUrl),
-      engine.image ? fetch(engine.image.url, { priority: "low" } as RequestInit) : undefined,
-    ]);
+    const image = engine.image?.url;
+    const disk =
+      image && !prefetched.has(image)
+        ? (prefetched.add(image),
+          fetch(image, { priority: "low" } as RequestInit).then((r) => r.arrayBuffer()))
+        : undefined;
+    await Promise.all([v86Module(wasmUrl), disk]);
   } catch {
     // Boot will retry and report.
   }
@@ -102,6 +109,8 @@ export class V86Machine implements Machine {
 
     onProgress(0.05, "Loading the PC emulator");
     const { V86: V86Ctor, wasmUrl } = await loadV86Code();
+    // Compile (or reuse) the WebAssembly before v86 starts, so a failed download fails this boot visibly.
+    const wasmModule = await v86Module(wasmUrl);
     signal?.throwIfAborted();
     onPhase?.("code-loaded");
 
@@ -120,7 +129,9 @@ export class V86Machine implements Machine {
     const emulator = new V86Ctor(
       v86Options(this.#engine, disk, {
         // Instantiate from the module compiled once per visit, instead of v86 fetching the file every boot.
-        wasm_fn: v86WasmFn(wasmUrl),
+        // (v86 then doesn't keep its own copy of the bytes; only its zstd worker for chunked .zst disks
+        // would need them, and RetroOS uses no such disks.)
+        wasm_fn: instantiateFrom(wasmModule),
         screen_container: screen,
         initial_state: state ? { buffer: state } : undefined,
       }),

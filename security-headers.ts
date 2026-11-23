@@ -1,7 +1,8 @@
 /**
  * Every security header RetroOS sends, in one place. vite.config.ts serves them from the preview server (which
- * the browser tests run against) and writes them to dist/_headers for Cloudflare Pages, so tests exercise
- * exactly what production sends.
+ * the browser tests run against) and writes them to dist/_headers for Cloudflare Pages, so tests exercise the
+ * same security headers production sends. The Cache-Control rules below are production-only (the preview
+ * server doesn't send them); they are checked as text in security-headers.test.ts.
  */
 
 export const INFINITE_MAC = "https://infinitemac.org";

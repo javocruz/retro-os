@@ -60,9 +60,53 @@ test("a PC that has booted once works offline", async ({ page, context, browserN
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole("heading", { name: "FreeDOS" })).toBeVisible();
-  const fresh = page.getByRole("button", { name: "Start fresh instead" });
-  if (await fresh.isVisible()) await fresh.click();
-  await page.getByRole("button", { name: "Power on" }).click();
+  // Cross-origin isolation (needed by the emulators) survives being served from the cache.
+  expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
+  // Power on or Resume: the saved-state lookup may still be finishing, and either proves the offline boot.
+  await page.getByRole("button", { name: /Power on|Resume/ }).click();
   await expect(page.locator(".v86-text")).toContainText("A:\\>", { timeout: 30_000 });
   await context.setOffline(false);
+});
+
+test("opening a file directly doesn't replace the offline launcher", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(
+    browserName === "webkit",
+    "offline emulation with service workers is unsupported in Playwright WebKit",
+  );
+  await page.goto("/?system=freedos");
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise<void>((r) =>
+        navigator.serviceWorker.addEventListener("controllerchange", () => r(), { once: true }),
+      );
+    }
+  });
+  // Navigate to a non-page file while the worker is in control (it used to be stored as the launcher).
+  const other = await context.newPage();
+  await other.goto("/sw.js");
+  await other.close();
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "FreeDOS" })).toBeVisible();
+  await context.setOffline(false);
+});
+
+test.describe("when the emulator can't be downloaded", () => {
+  // Without a service worker, so the failure comes straight from the network.
+  test.use({ serviceWorkers: "block" });
+
+  test("the boot fails with a message instead of hanging", async ({ page }) => {
+    await page.route(/\/assets\/v86-[^/]*\.wasm$/, (route) => route.fulfill({ status: 503, body: "busy" }));
+    await page.goto("/?system=kolibrios");
+    await page.getByRole("button", { name: /Power on|Resume/ }).click();
+    await expect(page.getByRole("alert")).toContainText("Could not download the PC emulator (503)", {
+      timeout: 15_000,
+    });
+  });
 });

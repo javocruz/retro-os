@@ -53,10 +53,11 @@ export function Launcher() {
   // Prefetch what the selected system will need, once the selection rests on it.
   useEffect(() => {
     const spec = SYSTEMS_BY_ID.get(selectedId);
-    if (!spec || health.level === "blocked" || spec.distribution === "bring-your-own") return;
+    // Not while a machine runs: Power on (or a switch) already loads what it needs.
+    if (!spec || poweredId || health.level === "blocked" || spec.distribution === "bring-your-own") return;
     const timer = window.setTimeout(() => prefetchFor(spec), LINGER_MS);
     return () => window.clearTimeout(timer);
-  }, [selectedId, health.level]);
+  }, [selectedId, poweredId, health.level]);
 
   // Deep links select a system; they never boot it (a Mac needs a real click, see docs/RESEARCH.md).
   useEffect(() => {

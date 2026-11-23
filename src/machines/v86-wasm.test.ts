@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { resetV86ModuleCache, v86Module, v86WasmFn } from "./v86-wasm";
+import { instantiateFrom, resetV86ModuleCache, v86Module } from "./v86-wasm";
 
 // The smallest valid module exporting one function, `answer`, that returns 42.
 const MODULE = new Uint8Array([
@@ -38,17 +38,44 @@ describe("v86Module", () => {
 
   it("lets a later boot retry after a failed download", async () => {
     const bad = countingFetch(MODULE, "application/wasm", 503);
-    await expect(v86Module("/v86.wasm", bad.fetchImpl)).rejects.toThrow(/503/);
+    await expect(v86Module("/v86.wasm", bad.fetchImpl, [0, 0])).rejects.toThrow(/503/);
     const good = countingFetch();
     expect(await v86Module("/v86.wasm", good.fetchImpl)).toBeInstanceOf(WebAssembly.Module);
   });
 });
 
-describe("v86WasmFn", () => {
-  it("instantiates from the cached module and returns its exports", async () => {
+describe("instantiateFrom", () => {
+  it("instantiates the compiled module and returns its exports", async () => {
     const { fetchImpl } = countingFetch();
-    await v86Module("/v86.wasm", fetchImpl); // warm the cache, as a prefetch would
-    const exports = await v86WasmFn("/v86.wasm")({});
+    const exports = await instantiateFrom(await v86Module("/v86.wasm", fetchImpl))({});
     expect((exports.answer as () => number)()).toBe(42);
+  });
+});
+
+describe("retries", () => {
+  it("retries server errors and network failures, then succeeds", async () => {
+    let calls = 0;
+    const flaky = (async () => {
+      calls++;
+      if (calls === 1) throw new TypeError("network down");
+      if (calls === 2) return new Response("busy", { status: 503 });
+      return new Response(MODULE, { headers: { "content-type": "application/wasm" } });
+    }) as unknown as typeof fetch;
+    expect(await v86Module("/v86.wasm", flaky, [0, 0])).toBeInstanceOf(WebAssembly.Module);
+    expect(calls).toBe(3);
+  });
+
+  it("gives up with a clear message after the last retry", async () => {
+    const down = countingFetch(MODULE, "application/wasm", 503);
+    await expect(v86Module("/v86.wasm", down.fetchImpl, [0, 0])).rejects.toThrow(
+      /Could not download the PC emulator \(503\)/,
+    );
+    expect(down.calls()).toBe(3);
+  });
+
+  it("doesn't retry a missing file", async () => {
+    const missing = countingFetch(MODULE, "text/html", 404);
+    await expect(v86Module("/v86.wasm", missing.fetchImpl, [0, 0])).rejects.toThrow(/404/);
+    expect(missing.calls()).toBe(1);
   });
 });
