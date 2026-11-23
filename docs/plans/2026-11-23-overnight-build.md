@@ -35,9 +35,9 @@ systems, v86 for PCs, Windows bring-your-own, private GitHub repo javocruz/retro
 ## Not done / next steps
 
 1. **Owner decisions**: confirm D1-D5 (docs/RESEARCH.md, end), the name (D5), and the takedown contact.
-2. **Courtesy note to Infinite Mac's maintainer** before any public launch (docs/LEGAL.md).
-3. **Report the AudioWorklet leak upstream to v86** (needs the owner's OK to post): v86's
-   `SpeakerAdapter.destroy()` should clear `dac.node_processor.port.onmessage` and disconnect the node.
+2. **Courtesy note to Infinite Mac's maintainer**: drafted in Gmail, needs a recipient and sending.
+3. **v86 leak reported** as https://github.com/copy/v86/issues/1680 (standalone repro confirmed it is v86's).
+   Drop `releaseAudio()` in src/machines/v86.ts once it is fixed upstream.
 4. **Real Safari** on a Mac (WebKit in Playwright passes, but it is not Safari).
 5. **M6 hosting**: Cloudflare Pages project, `public/_headers` already sets COOP/COEP; `make images` must run in
    the deploy build, or the free images go to R2.

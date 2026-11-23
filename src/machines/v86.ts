@@ -164,7 +164,8 @@ export class V86Machine implements Machine {
  * Work around a leak: Chrome keeps v86's AudioWorkletNode alive as a "pending activity" even after its
  * AudioContext is closed, and the node's port handler holds v86's event bus and through it the whole machine
  * (tens to hundreds of MB of guest RAM per switch). Dropping the handler and disconnecting the node breaks
- * that chain. These are v86 internals, so every step is optional.
+ * that chain. These are v86 internals, so every step is optional. Reported upstream as
+ * https://github.com/copy/v86/issues/1680; remove once v86's own destroy() does this.
  */
 function releaseAudio(emulator: V86) {
   type Dac = { node_processor?: { port?: MessagePort; disconnect?: () => void } };

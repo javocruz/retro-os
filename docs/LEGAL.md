@@ -42,5 +42,6 @@ src/launcher/Dialogs.tsx).
 ## Before launch
 
 - [x] Contact address for takedowns.
-- [ ] Courtesy note to Infinite Mac's maintainer about embedding at our expected traffic.
-- [ ] Visible credit to Infinite Mac and v86 in the launcher (done in the About panel).
+- [ ] Courtesy note to Infinite Mac's maintainer about embedding at our expected traffic. Drafted in the
+      owner's Gmail (no recipient yet); not sent.
+- [x] Visible credit to Infinite Mac and v86 in the launcher (About panel and each system's panel).
