@@ -27,12 +27,16 @@ export type BootOptions = {
   /** Space available for the guest screen, so adapters can pick a crisp integer scale. */
   viewport?: { width: number; height: number };
   onProgress(p: number, label: string): void;
+  /** The guest stopped after booting: it shut itself down, or the emulator hit an error. */
+  onStop?(info: StopInfo): void;
   /** A state from `saveState()` to resume instead of cold-booting. */
   state?: ArrayBuffer;
   /** Disk image the visitor chose from their own computer (bring-your-own systems). */
   userImage?: File;
   signal?: AbortSignal;
 };
+
+export type StopInfo = { kind: "exited" } | { kind: "error"; message: string };
 
 export type MachineCapabilities = {
   saveState: boolean;

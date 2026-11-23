@@ -5,6 +5,7 @@ import { observeFit } from "./fit";
 export type BootStatus =
   | { kind: "booting"; progress: number; label: string }
   | { kind: "running" }
+  | { kind: "exited" }
   | { kind: "error"; message: string };
 
 /**
@@ -55,6 +56,8 @@ export function MachineView({
         state,
         signal: abort.signal,
         onProgress: (progress, label) => report({ kind: "booting", progress, label }),
+        onStop: (info) =>
+          report(info.kind === "exited" ? { kind: "exited" } : { kind: "error", message: info.message }),
       })
       .then(() => report({ kind: "running" }))
       .catch((err: unknown) => {
@@ -77,6 +80,12 @@ export function MachineView({
         <div className="machine-progress" role="status" aria-live="polite">
           <span>{status.label}</span>
           <progress max={1} value={status.progress} aria-label={`Booting ${spec.name}`} />
+        </div>
+      )}
+      {status.kind === "exited" && (
+        <div className="machine-error" role="status">
+          <p className="machine-error-title">{spec.name} has shut down.</p>
+          <p>Press Restart to turn it back on, or pick another era.</p>
         </div>
       )}
       {status.kind === "error" && (

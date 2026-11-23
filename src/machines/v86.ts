@@ -106,7 +106,9 @@ export class V86Machine implements Machine {
     };
 
     await new Promise<void>((resolve, reject) => {
-      signal?.addEventListener("abort", () => reject(new DOMException("Boot cancelled", "AbortError")));
+      signal?.addEventListener("abort", () => reject(new DOMException("Boot cancelled", "AbortError")), {
+        once: true,
+      });
       listen("download-progress", (p) => {
         if (!p.lengthComputable || p.total === 0) return;
         const fileShare = 1 / p.file_count;

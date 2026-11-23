@@ -63,7 +63,7 @@ export class InfiniteMacMachine implements Machine {
     this.#engine = spec.engine;
   }
 
-  boot({ container, viewport, onProgress, signal }: BootOptions): Promise<void> {
+  boot({ container, viewport, onProgress, onStop, signal }: BootOptions): Promise<void> {
     const { width, height } = this.#engine.screen;
     const scale = integerScale(this.#engine.screen, viewport ?? { width, height });
     const iframe = document.createElement("iframe");
@@ -82,22 +82,32 @@ export class InfiniteMacMachine implements Machine {
         () => reject(new Error("The emulator did not finish loading in time.")),
         LOAD_TIMEOUT_MS,
       );
+      let loaded = false;
       const done = () => window.clearTimeout(timer);
-      signal?.addEventListener("abort", () => {
-        done();
-        reject(new DOMException("Boot cancelled", "AbortError"));
-      });
+      signal?.addEventListener(
+        "abort",
+        () => {
+          done();
+          reject(new DOMException("Boot cancelled", "AbortError"));
+        },
+        { once: true },
+      );
       this.#onMessage = (e: MessageEvent) => {
         if (e.origin !== INFINITE_MAC_ORIGIN || e.source !== iframe.contentWindow) return;
         const msg = parseNotification(e.data);
         if (!msg) return;
         if (msg.type === "emulator_loaded") {
+          loaded = true;
           done();
           onProgress(1, "Running");
           resolve();
         } else if (msg.type === "emulator_error") {
           done();
-          reject(new Error(msg.error));
+          if (loaded) onStop?.({ kind: "error", message: msg.error });
+          else reject(new Error(msg.error));
+        } else if (msg.type === "emulator_exited" && loaded) {
+          // The guest shut itself down (e.g. Special → Shut Down).
+          onStop?.({ kind: "exited" });
         }
       };
       window.addEventListener("message", this.#onMessage);

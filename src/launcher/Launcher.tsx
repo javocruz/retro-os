@@ -145,7 +145,10 @@ export function Launcher() {
       return;
     }
     const fp = fingerprintFor(id);
-    const state = fp && states && saved[id] ? await states.load(id, fp).catch(() => undefined) : undefined;
+    // `saved[id]` is only looked up for the selected system; when arriving with ← / → it may still be
+    // unknown (undefined), so try loading unless we know there is nothing (null).
+    const state =
+      fp && states && saved[id] !== null ? await states.load(id, fp).catch(() => undefined) : undefined;
     afterSwitchOff(() => {
       setBootState(state ? { id, state } : undefined);
       setPoweredId(id);

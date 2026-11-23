@@ -18,7 +18,10 @@ test("ten switches between two PCs leave no emulator behind", async ({ page, bro
       expression: "WebAssembly.Memory.prototype",
       objectGroup,
     });
-    const { objects } = await cdp.send("Runtime.queryObjects", { prototypeObjectId: proto.objectId!, objectGroup });
+    const { objects } = await cdp.send("Runtime.queryObjects", {
+      prototypeObjectId: proto.objectId!,
+      objectGroup,
+    });
     const { result } = await cdp.send("Runtime.callFunctionOn", {
       objectId: objects.objectId!,
       functionDeclaration: "function () { return this.length; }",
