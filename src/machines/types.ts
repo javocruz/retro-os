@@ -83,6 +83,11 @@ export type V86Engine = {
   /** Hosted image (only for hosted-free systems). */
   image?: { url: string; size: number };
   acpi: boolean;
+  /**
+   * How to tell the guest is usable, for the boot timeline's "desktop" phase: text on screen (e.g. a DOS
+   * prompt) or the switch to a graphics mode. Omitted where no signal is reliable (e.g. Windows).
+   */
+  desktopWhen?: { text: string } | { graphics: true };
 };
 
 export type Engine = InfiniteMacEngine | V86Engine;

@@ -33,6 +33,7 @@ export function Stage({
   spec,
   userImage,
   initialState,
+  startedAt,
   onSaveState,
   switching,
   onPrev,
@@ -43,6 +44,8 @@ export function Stage({
   userImage?: File;
   /** Resume from this state on the first boot; Restart always cold-boots. */
   initialState?: ArrayBuffer;
+  /** When the visitor clicked Power on (performance.now()), for the boot timeline. */
+  startedAt?: number;
   /** Called with the machine's state before it is switched off, when it can save one. */
   onSaveState?(state: ArrayBuffer): Promise<void>;
   switching: boolean;
@@ -55,6 +58,7 @@ export function Stage({
   const stageRef = useRef<HTMLDivElement>(null);
   const machineRef = useRef<Machine | undefined>(undefined);
   const [bootNonce, setBootNonce] = useState(0);
+  const [restartedAt, setRestartedAt] = useState<number | undefined>();
   const [saving, setSaving] = useState(false);
   // After a Restart the saved state is ignored: Restart means a real cold boot.
   const state = bootNonce === 0 ? initialState : undefined;
@@ -146,7 +150,13 @@ export function Stage({
             Release
           </button>
         )}
-        <button type="button" onClick={() => setBootNonce((n) => n + 1)}>
+        <button
+          type="button"
+          onClick={() => {
+            setRestartedAt(performance.now());
+            setBootNonce((n) => n + 1);
+          }}
+        >
           Restart
         </button>
         <button type="button" onClick={fullscreen}>
@@ -162,6 +172,7 @@ export function Stage({
           spec={spec}
           userImage={userImage}
           state={state}
+          startedAt={bootNonce === 0 ? startedAt : restartedAt}
           onMachine={(m) => {
             machineRef.current = m;
             if (!m) setCaptured(false);

@@ -1,4 +1,5 @@
 import type { Event as V86Event, V86, V86Image, V86Options } from "v86";
+import { TextScreenWatcher, type BootPhase } from "../perf/boot-timeline";
 import type { BootOptions, Machine, MachineCapabilities, SystemSpec, V86Engine } from "./types";
 
 /**
@@ -117,18 +118,8 @@ export class V86Machine implements Machine {
         onProgress(0.1 + overall * 0.8, `Loading ${p.file_name}`);
       });
       listen("download-error", (e) => reject(new Error(`Could not load ${e.file_name}`)));
-      listen("emulator-loaded", () => onPhase?.("assets-loaded"));
-      // The first character or mode switch on screen: the guest has drawn something. screen-put-char fires
-      // for every character, so both listeners remove themselves after the first one.
-      const firstFrame = () => {
-        emulator.remove_listener("screen-put-char", firstFrame);
-        emulator.remove_listener("screen-set-size", firstFrame);
-        onPhase?.("first-frame");
-      };
-      listen("screen-put-char", firstFrame);
-      listen("screen-set-size", firstFrame);
+      if (onPhase) this.#unlisten.push(attachBootPhases(emulator, this.#engine, onPhase));
       listen("emulator-started", () => {
-        onPhase?.("running");
         onProgress(1, "Running");
         resolve();
       });
@@ -190,4 +181,66 @@ function releaseAudio(emulator: V86) {
   } catch {
     // Already disconnected.
   }
+}
+
+/** The part of v86's event API the phase reporter needs; lets tests pass a fake emulator. */
+export type V86Events = Pick<V86, "add_listener" | "remove_listener">;
+
+/**
+ * Report boot phases from v86's events (roadmap 8.2). Each listener removes itself once its phase is reached
+ * (screen-put-char fires for every character drawn); the returned function removes whatever is left.
+ */
+export function attachBootPhases(emulator: V86Events, engine: V86Engine, onPhase: (p: BootPhase) => void) {
+  const live = new Set<() => void>();
+  const on = <T extends keyof V86Event>(event: T, fn: (arg: V86Event[T]) => void) => {
+    emulator.add_listener(event, fn);
+    const off = () => {
+      emulator.remove_listener(event, fn);
+      live.delete(off);
+    };
+    live.add(off);
+    return off;
+  };
+
+  // Downloads finished: the last file's progress reaches its total. (A visitor's own file has no downloads.)
+  const offDownloads = on("download-progress", (p) => {
+    if (p.lengthComputable && p.loaded >= p.total && p.file_index === p.file_count - 1) {
+      offDownloads();
+      onPhase("assets-loaded");
+    }
+  });
+
+  let running = false;
+  let desktopSeen = false;
+  const desktop = () => {
+    desktopSeen = true;
+    offText?.();
+    offGraphics?.();
+    // On resume the restored screen is drawn before the CPU runs; report it once running instead.
+    if (running) onPhase("desktop");
+  };
+  const offStarted = on("emulator-started", () => {
+    offStarted();
+    running = true;
+    onPhase("running");
+    if (desktopSeen) onPhase("desktop");
+  });
+
+  let offText: (() => void) | undefined;
+  let offGraphics: (() => void) | undefined;
+  const when = engine.desktopWhen;
+  if (when && "text" in when) {
+    const watcher = new TextScreenWatcher(when.text);
+    offText = on("screen-put-char", ([row, col, chr]) => {
+      if (watcher.put(row, col, chr)) desktop();
+    });
+  } else if (when && "graphics" in when) {
+    offGraphics = on("screen-set-size", ([, , bpp]) => {
+      if (bpp > 0) desktop();
+    });
+  }
+
+  return () => {
+    for (const off of [...live]) off();
+  };
 }

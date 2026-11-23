@@ -42,6 +42,7 @@ export function Launcher() {
   const states = stores?.states;
   /** Saved states by system: a SavedState, null when there is none, missing while unknown. */
   const [saved, setSaved] = useState<Record<string, SavedState | null>>({});
+  const [bootStartedAt, setBootStartedAt] = useState<number | undefined>();
   const [bootState, setBootState] = useState<{ id: string; state: ArrayBuffer } | undefined>();
   const switchTimer = useRef<number | undefined>(undefined);
 
@@ -52,6 +53,8 @@ export function Launcher() {
   useEffect(() => {
     const url = new URL(window.location.href);
     url.searchParams.set("system", selectedId);
+    // Debug switches were read at startup; keep them out of links a visitor might copy and share.
+    url.searchParams.delete("debug");
     window.history.replaceState(null, "", url);
   }, [selectedId]);
 
@@ -145,6 +148,8 @@ export function Launcher() {
   };
 
   const powerOn = async (id: string) => {
+    // The boot timeline counts from here, so the CRT animation and state loading are included.
+    const clickedAt = performance.now();
     setSelectedId(id);
     if (health.level === "blocked") return;
     if (!canBoot(id)) {
@@ -160,6 +165,7 @@ export function Launcher() {
     afterSwitchOff(() => {
       playCrt("on");
       setBootState(state ? { id, state } : undefined);
+      setBootStartedAt(clickedAt);
       setPoweredId(id);
     });
   };
@@ -229,11 +235,17 @@ export function Launcher() {
 
       <main className="main">
         {powered ? (
-          <ErrorBoundary key={powered.id} label={powered.name} onReset={() => setPoweredId(undefined)}>
+          <ErrorBoundary
+            resetKey={powered.id}
+            label={powered.name}
+            action="Back to the launcher"
+            onReset={() => setPoweredId(undefined)}
+          >
             <Stage
               spec={powered}
               userImage={userImageFor(powered.id)}
               initialState={bootState?.id === powered.id ? bootState.state : undefined}
+              startedAt={bootStartedAt}
               onSaveState={fingerprintFor(powered.id) ? (st) => saveState(powered.id, st) : undefined}
               switching={switching}
               onPrev={() => step(-1)}
@@ -243,7 +255,12 @@ export function Launcher() {
           </ErrorBoundary>
         ) : (
           <div className="monitor" data-switching={switching || undefined}>
-            <ErrorBoundary key={selected.id} label="this panel" onReset={() => undefined}>
+            <ErrorBoundary
+              resetKey={selected.id}
+              label="this panel"
+              action="Try again"
+              onReset={() => undefined}
+            >
               <SystemPanel
                 spec={selected}
                 notice={health.level === "ok" ? undefined : health}

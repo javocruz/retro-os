@@ -3,8 +3,15 @@ import { debugFlags } from "./debug";
 
 describe("debugFlags", () => {
   it("reads known flags and ignores the rest", () => {
-    expect(debugFlags("?debug=perf,crash-stage,evil")).toEqual(new Set(["perf", "crash-stage"]));
-    expect(debugFlags("")).toEqual(new Set());
-    expect(debugFlags("?debug=")).toEqual(new Set());
+    expect(debugFlags("?debug=perf,evil", false)).toEqual(new Set(["perf"]));
+    expect(debugFlags("", false)).toEqual(new Set());
+    expect(debugFlags("?debug=", true)).toEqual(new Set());
+  });
+
+  it("only honours the crash switches in test builds", () => {
+    expect(debugFlags("?debug=crash-stage,crash-panel", false)).toEqual(new Set());
+    expect(debugFlags("?debug=crash-stage,crash-panel", true)).toEqual(
+      new Set(["crash-stage", "crash-panel"]),
+    );
   });
 });

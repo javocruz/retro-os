@@ -18,12 +18,15 @@ export function MachineView({
   spec,
   userImage,
   state,
+  startedAt,
   onMachine,
 }: {
   spec: SystemSpec;
   userImage?: File;
   /** A saved state to resume instead of cold-booting (v86 only). */
   state?: ArrayBuffer;
+  /** When the visitor clicked (performance.now()); the boot timeline counts from here. */
+  startedAt?: number;
   onMachine?(machine: Machine | undefined): void;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -46,7 +49,7 @@ export function MachineView({
     const box = boxRef.current;
     if (!host || !box) return;
     const machine = createMachine(spec);
-    const timeline = new BootTimeline(spec.id);
+    const timeline = new BootTimeline(spec.id, startedAt);
     const abort = new AbortController();
     const report = (s: BootStatus) => {
       if (!abort.signal.aborted) setStatus(s);
@@ -78,6 +81,8 @@ export function MachineView({
       onMachineRef.current?.(undefined);
       void machine.destroy();
     };
+    // startedAt only labels the timeline; a new value must not reboot the machine.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spec, userImage, state]);
 
   return (

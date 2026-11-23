@@ -2,6 +2,7 @@ import { useId, useState, type ChangeEvent } from "react";
 import type { SystemSpec } from "../machines/types";
 import { checkImage, type StoredImage } from "../storage/image-store";
 import type { SavedState } from "../storage/state-store";
+import { debugFlag } from "./debug";
 import { sourceLabel } from "./timeline-layout";
 
 export type ByoState =
@@ -35,6 +36,8 @@ export function SystemPanel({
   onPickImage(file: File): void;
   onForgetImage(): void;
 }) {
+  // Test hook for the panel's error boundary; only exists in test builds (see debug.ts).
+  if (debugFlag("crash-panel")) throw new Error("Simulated crash (debug=crash-panel)");
   const needsImage = spec.distribution === "bring-your-own";
   const canBoot = notice?.level !== "blocked" && (!needsImage || byo.kind === "ready");
   const headingId = useId();
