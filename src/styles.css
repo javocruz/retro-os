@@ -15,3 +15,36 @@ body {
   max-width: 60rem;
   margin: 0 auto;
 }
+.machine {
+  position: relative;
+  margin-top: 1rem;
+  min-height: 480px;
+  display: grid;
+  place-items: center;
+  background: #000;
+}
+.machine-host {
+  width: 100%;
+  height: 70vh;
+  display: grid;
+  place-items: center;
+}
+.machine-frame {
+  border: 0;
+  display: block;
+}
+.v86-screen canvas {
+  image-rendering: pixelated;
+}
+.v86-text {
+  white-space: pre;
+  font: 14px monospace;
+  line-height: 14px;
+  color: #ddd;
+}
+.machine-progress,
+.machine-error {
+  position: absolute;
+  inset: auto 0 1rem 0;
+  text-align: center;
+}

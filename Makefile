@@ -1,6 +1,20 @@
 # Commands agents (and you) run. AGENTS.md points here.
 # Auto-detects Python (pyproject.toml) and JS/TS (package.json); edit freely.
-.PHONY: dev test check fmt lint typecheck smoke screenshots eval verify-clean
+.PHONY: dev test check fmt lint typecheck smoke screenshots eval verify-clean images
+.DEFAULT_GOAL := dev
+
+# Freely licensed test systems (GPL) served from public/free-images/ (gitignored). Downloaded from v86's
+# image host and checked against a pinned SHA-256. Never add Apple or Microsoft images here.
+FREE_IMAGES := freedos722.img=8ecc7604d4c17c16e136d219a92e64747196d9ae044690e90be9ca0468b1ff12 \
+               kolibri.img=f3ec74d5b70e5b7a8b0d053a1ada738a75159366b50af8a427845f87e0a91be5
+images:
+	@mkdir -p public/free-images
+	@for pair in $(FREE_IMAGES); do \
+	  f=$${pair%%=*}; sum=$${pair#*=}; dest=public/free-images/$$f; \
+	  [ -f $$dest ] || curl -sfL --compressed -o $$dest https://i.copy.sh/$$f || { echo "FAIL: download $$f"; exit 1; }; \
+	  echo "$$sum  $$dest" | shasum -a 256 -c --quiet - || { mv $$dest $$dest.bad; echo "FAIL: checksum $$f (moved to $$dest.bad)"; exit 1; }; \
+	  echo "ok    $$f"; \
+	done
 
 HAS_PY := $(wildcard pyproject.toml)
 HAS_JS := $(wildcard package.json)
