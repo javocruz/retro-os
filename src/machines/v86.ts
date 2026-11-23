@@ -66,7 +66,7 @@ export class V86Machine implements Machine {
     this.#engine = spec.engine;
   }
 
-  async boot({ container, onProgress, state, userImage, signal }: BootOptions): Promise<void> {
+  async boot({ container, onProgress, onPhase, state, userImage, signal }: BootOptions): Promise<void> {
     const disk = chooseDisk(this.#engine, userImage);
     if (!disk) throw new Error(`${this.#spec.name} needs a disk image from your computer.`);
 
@@ -76,6 +76,7 @@ export class V86Machine implements Machine {
       import("v86/build/v86.wasm?url"),
     ]);
     signal?.throwIfAborted();
+    onPhase?.("code-loaded");
 
     const screen = document.createElement("div");
     screen.className = "v86-screen";
@@ -116,7 +117,18 @@ export class V86Machine implements Machine {
         onProgress(0.1 + overall * 0.8, `Loading ${p.file_name}`);
       });
       listen("download-error", (e) => reject(new Error(`Could not load ${e.file_name}`)));
+      listen("emulator-loaded", () => onPhase?.("assets-loaded"));
+      // The first character or mode switch on screen: the guest has drawn something. screen-put-char fires
+      // for every character, so both listeners remove themselves after the first one.
+      const firstFrame = () => {
+        emulator.remove_listener("screen-put-char", firstFrame);
+        emulator.remove_listener("screen-set-size", firstFrame);
+        onPhase?.("first-frame");
+      };
+      listen("screen-put-char", firstFrame);
+      listen("screen-set-size", firstFrame);
       listen("emulator-started", () => {
+        onPhase?.("running");
         onProgress(1, "Running");
         resolve();
       });

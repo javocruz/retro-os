@@ -3,7 +3,9 @@ import { SYSTEMS_BY_ID } from "../systems";
 import { ImageStore } from "../storage/image-store";
 import { opfsUsable } from "../storage/opfs";
 import { StateStore, stateFingerprint, type SavedState } from "../storage/state-store";
+import { capabilityRows, detectCapabilities, verdict } from "../platform/capabilities";
 import { AboutContent, Dialog, LegalContent } from "./Dialogs";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { playCrt, setSoundEnabled, soundEnabled } from "./sound";
 import { Stage } from "./Stage";
 import { SystemPanel, type ByoState } from "./SystemPanel";
@@ -22,6 +24,8 @@ export function Launcher() {
   const [byo, setByo] = useState<Record<string, ByoState>>({});
   const [dialog, setDialog] = useState<"about" | "legal" | undefined>();
   const [sound, setSound] = useState(() => soundEnabled());
+  const [capabilities] = useState(() => detectCapabilities());
+  const health = verdict(capabilities);
   // Browser storage for visitors' disks and saved machines: probed once (undefined while probing, null
   // when this browser can't keep files, e.g. private browsing).
   const [stores, setStores] = useState<{ images: ImageStore; states: StateStore } | null | undefined>();
@@ -142,6 +146,7 @@ export function Launcher() {
 
   const powerOn = async (id: string) => {
     setSelectedId(id);
+    if (health.level === "blocked") return;
     if (!canBoot(id)) {
       // Bring-your-own system without an image: show its panel so the visitor can pick one.
       afterSwitchOff(() => setPoweredId(undefined));
@@ -224,28 +229,32 @@ export function Launcher() {
 
       <main className="main">
         {powered ? (
-          <Stage
-            spec={powered}
-            userImage={userImageFor(powered.id)}
-            initialState={bootState?.id === powered.id ? bootState.state : undefined}
-            onSaveState={fingerprintFor(powered.id) ? (st) => saveState(powered.id, st) : undefined}
-            switching={switching}
-            onPrev={() => step(-1)}
-            onNext={() => step(1)}
-            onPowerOff={() => afterSwitchOff(() => setPoweredId(undefined))}
-          />
+          <ErrorBoundary key={powered.id} label={powered.name} onReset={() => setPoweredId(undefined)}>
+            <Stage
+              spec={powered}
+              userImage={userImageFor(powered.id)}
+              initialState={bootState?.id === powered.id ? bootState.state : undefined}
+              onSaveState={fingerprintFor(powered.id) ? (st) => saveState(powered.id, st) : undefined}
+              switching={switching}
+              onPrev={() => step(-1)}
+              onNext={() => step(1)}
+              onPowerOff={() => afterSwitchOff(() => setPoweredId(undefined))}
+            />
+          </ErrorBoundary>
         ) : (
           <div className="monitor" data-switching={switching || undefined}>
-            <SystemPanel
-              key={selected.id}
-              spec={selected}
-              byo={byoStateFor(selected.id)}
-              saved={saved[selected.id] ?? undefined}
-              onStartFresh={() => void startFresh(selected.id)}
-              onPowerOn={() => void powerOn(selected.id)}
-              onPickImage={(f) => void pickImage(f)}
-              onForgetImage={() => void forgetImage()}
-            />
+            <ErrorBoundary key={selected.id} label="this panel" onReset={() => undefined}>
+              <SystemPanel
+                spec={selected}
+                notice={health.level === "ok" ? undefined : health}
+                byo={byoStateFor(selected.id)}
+                saved={saved[selected.id] ?? undefined}
+                onStartFresh={() => void startFresh(selected.id)}
+                onPowerOn={() => void powerOn(selected.id)}
+                onPickImage={(f) => void pickImage(f)}
+                onForgetImage={() => void forgetImage()}
+              />
+            </ErrorBoundary>
           </div>
         )}
       </main>
@@ -258,7 +267,12 @@ export function Launcher() {
       />
 
       <Dialog open={dialog === "about"} title="About" onClose={() => setDialog(undefined)}>
-        <AboutContent />
+        <AboutContent
+          capabilities={capabilityRows({
+            ...capabilities,
+            storage: stores === undefined ? undefined : stores !== null,
+          })}
+        />
       </Dialog>
       <Dialog open={dialog === "legal"} title="Legal" onClose={() => setDialog(undefined)}>
         <LegalContent />

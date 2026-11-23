@@ -1,3 +1,5 @@
+import type { BootPhase } from "../perf/boot-timeline";
+
 /**
  * The one interface every emulator is wrapped in (HANDBOOK 6.2), so the launcher never cares which
  * emulator is running. Adapters live next to this file, one per emulator family.
@@ -27,6 +29,8 @@ export type BootOptions = {
   /** Space available for the guest screen, so adapters can pick a crisp integer scale. */
   viewport?: { width: number; height: number };
   onProgress(p: number, label: string): void;
+  /** A boot phase was reached (roadmap 8.2); adapters report the ones they can observe. */
+  onPhase?(phase: BootPhase): void;
   /** The guest stopped after booting: it shut itself down, or the emulator hit an error. */
   onStop?(info: StopInfo): void;
   /** A state from `saveState()` to resume instead of cold-booting. */

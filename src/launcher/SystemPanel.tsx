@@ -18,6 +18,7 @@ export function SystemPanel({
   spec,
   byo,
   saved,
+  notice,
   onStartFresh,
   onPowerOn,
   onPickImage,
@@ -27,13 +28,15 @@ export function SystemPanel({
   byo: ByoState;
   /** A state saved when the visitor last left this machine. */
   saved?: SavedState;
+  /** Browser problem: "slow" warns, "blocked" also disables Power on. */
+  notice?: { level: "slow" | "blocked"; message: string };
   onStartFresh(): void;
   onPowerOn(): void;
   onPickImage(file: File): void;
   onForgetImage(): void;
 }) {
   const needsImage = spec.distribution === "bring-your-own";
-  const canBoot = !needsImage || byo.kind === "ready";
+  const canBoot = notice?.level !== "blocked" && (!needsImage || byo.kind === "ready");
   const headingId = useId();
 
   return (
@@ -48,6 +51,11 @@ export function SystemPanel({
       </h2>
       <p className="panel-notes">{spec.notes}</p>
       {spec.caveat && <p className="panel-caveat">{spec.caveat}</p>}
+      {notice && (
+        <p className="panel-notice" role="status" data-level={notice.level}>
+          {notice.message}
+        </p>
+      )}
       <TryList spec={spec} />
 
       {needsImage && <ImagePicker spec={spec} byo={byo} onPick={onPickImage} onForget={onForgetImage} />}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Machine, SystemSpec } from "../machines/types";
+import { debugFlag } from "./debug";
 import { MachineView } from "./MachineView";
 import { TryList } from "./SystemPanel";
 
@@ -49,6 +50,8 @@ export function Stage({
   onNext(): void;
   onPowerOff(): void;
 }) {
+  // Test hook for the error boundary (roadmap 8.4); simulates a crash, changes nothing else.
+  if (debugFlag("crash-stage")) throw new Error("Simulated crash (debug=crash-stage)");
   const stageRef = useRef<HTMLDivElement>(null);
   const machineRef = useRef<Machine | undefined>(undefined);
   const [bootNonce, setBootNonce] = useState(0);

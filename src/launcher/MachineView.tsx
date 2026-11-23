@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createMachine, type Machine, type SystemSpec } from "../machines";
+import { BootTimeline, type BootEntry } from "../perf/boot-timeline";
+import { debugFlag } from "./debug";
 import { observeFit } from "./fit";
 
 export type BootStatus =
@@ -28,6 +30,8 @@ export function MachineView({
   const fitRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<BootStatus>({ kind: "booting", progress: 0, label: "Powering on" });
+  const [phases, setPhases] = useState<readonly BootEntry[]>([]);
+  const showPerf = debugFlag("perf");
   const onMachineRef = useRef(onMachine);
   useEffect(() => {
     onMachineRef.current = onMachine;
@@ -42,6 +46,7 @@ export function MachineView({
     const box = boxRef.current;
     if (!host || !box) return;
     const machine = createMachine(spec);
+    const timeline = new BootTimeline(spec.id);
     const abort = new AbortController();
     const report = (s: BootStatus) => {
       if (!abort.signal.aborted) setStatus(s);
@@ -56,6 +61,10 @@ export function MachineView({
         state,
         signal: abort.signal,
         onProgress: (progress, label) => report({ kind: "booting", progress, label }),
+        onPhase: (phase) => {
+          timeline.mark(phase);
+          if (!abort.signal.aborted) setPhases([...timeline.entries]);
+        },
         onStop: (info) =>
           report(info.kind === "exited" ? { kind: "exited" } : { kind: "error", message: info.message }),
       })
@@ -81,6 +90,15 @@ export function MachineView({
           <span>{status.label}</span>
           <progress max={1} value={status.progress} aria-label={`Booting ${spec.name}`} />
         </div>
+      )}
+      {showPerf && (
+        <output className="perf-overlay" aria-label="Boot timeline">
+          {phases.map((p) => (
+            <span key={p.phase}>
+              {p.phase} {Math.round(p.at)} ms
+            </span>
+          ))}
+        </output>
       )}
       {status.kind === "exited" && (
         <div className="machine-error" role="status">
