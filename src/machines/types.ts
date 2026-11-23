@@ -90,6 +90,8 @@ export type SystemSpec = {
   distribution: Distribution;
   /** One line for the timeline card, written by us. */
   notes: string;
+  /** Three things to try once it's running (HANDBOOK 7.3). */
+  tryThis: readonly [string, string, string];
   /** Rough weight, so the launcher can warn before a heavy boot. */
   weight: "light" | "medium" | "heavy";
   /** Shown as a caveat on the card (e.g. "experimental: slow to boot"). */

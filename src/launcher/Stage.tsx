@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Machine, SystemSpec } from "../machines/types";
 import { MachineView } from "./MachineView";
+import { TryList } from "./SystemPanel";
 
 /** How long Esc must be held to release the keyboard and mouse (HANDBOOK 6.5). */
 export const ESC_HOLD_MS = 800;
@@ -123,6 +124,12 @@ export function Stage({
         <button type="button" onClick={() => void leave(onNext)} aria-label="Next era" disabled={saving}>
           →
         </button>
+        <details className="stage-tips">
+          <summary>Things to try</summary>
+          <div className="stage-tips-body">
+            <TryList spec={spec} />
+          </div>
+        </details>
         <span className="stage-spacer" />
         <span className="stage-hint" aria-live="polite">
           {saving

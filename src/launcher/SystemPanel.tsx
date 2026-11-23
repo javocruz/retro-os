@@ -48,6 +48,7 @@ export function SystemPanel({
       </h2>
       <p className="panel-notes">{spec.notes}</p>
       {spec.caveat && <p className="panel-caveat">{spec.caveat}</p>}
+      <TryList spec={spec} />
 
       {needsImage && <ImagePicker spec={spec} byo={byo} onPick={onPickImage} onForget={onForgetImage} />}
 
@@ -173,4 +174,18 @@ function formatSavedAt(iso: string) {
   return sameDay
     ? `saved at ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
     : `saved ${d.toLocaleDateString([], { day: "numeric", month: "short" })}`;
+}
+
+/** HANDBOOK 7.3: three things to try, shown before and during a session. */
+export function TryList({ spec }: { spec: SystemSpec }) {
+  return (
+    <div className="try">
+      <p className="try-title">Things to try</p>
+      <ol>
+        {spec.tryThis.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ol>
+    </div>
+  );
 }

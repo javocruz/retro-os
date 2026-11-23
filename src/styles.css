@@ -141,12 +141,14 @@ button {
 .monitor {
   position: relative;
   flex: 1;
-  display: grid;
-  place-items: center;
+  /* Flex + auto margins on the panel: centred when it fits, scrollable from the top when it doesn't
+     (grid centring would push an overflowing panel's top out of reach). */
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
   background: radial-gradient(ellipse at 50% 40%, #16191e 0%, #0a0b0d 70%);
   border: 1px solid var(--line);
   border-radius: 14px;
-  overflow: hidden;
   padding: 1.5rem 1rem;
 }
 .monitor::after {
@@ -163,6 +165,7 @@ button {
   z-index: 1;
   max-width: 34rem;
   width: 100%;
+  margin: auto;
   animation: crt-on var(--crt-on) ease-out both;
 }
 .monitor[data-switching] .panel {
@@ -701,4 +704,55 @@ input:focus-visible + .file-button,
   margin: 0.6rem 0 0;
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+/* Things to try */
+.try {
+  margin: 0 0 0.75rem;
+  font-size: 0.92rem;
+}
+.try-title {
+  margin: 0 0 0.25rem;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.try ol {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.try li {
+  margin-bottom: 0.15rem;
+}
+.stage-tips {
+  position: relative;
+}
+.stage-tips summary {
+  list-style: none;
+  cursor: pointer;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.3rem 0.65rem;
+}
+.stage-tips summary::-webkit-details-marker {
+  display: none;
+}
+.stage-tips-body {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  z-index: 3;
+  width: min(24rem, 80vw);
+  padding: 0.75rem 0.9rem 0.25rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: var(--sans);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+.stage-tips-body .try-title {
+  display: none;
 }

@@ -134,3 +134,12 @@ describe("SYSTEMS", () => {
     expect(rail(SYSTEMS.find((s) => s.id === "freedos")!)).toBe("pc");
   });
 });
+
+describe("tryThis", () => {
+  it("gives every system three distinct, non-empty things to try", () => {
+    for (const s of SYSTEMS) {
+      expect(new Set(s.tryThis).size, s.id).toBe(3);
+      for (const t of s.tryThis) expect(t.trim().length, s.id).toBeGreaterThan(10);
+    }
+  });
+});
