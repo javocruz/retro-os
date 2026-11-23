@@ -49,17 +49,24 @@ export function Stage({
   /** Called with the machine's state before it is switched off, when it can save one. */
   onSaveState?(state: ArrayBuffer): Promise<void>;
   switching: boolean;
-  onPrev(): void;
-  onNext(): void;
+  /** `clickedAt`: when the visitor clicked (performance.now()), so the next boot's timeline includes the save. */
+  onPrev(clickedAt: number): void;
+  onNext(clickedAt: number): void;
   onPowerOff(): void;
 }) {
   // Test hook for the error boundary (roadmap 8.4); simulates a crash, changes nothing else.
   if (debugFlag("crash-stage")) throw new Error("Simulated crash (debug=crash-stage)");
   const stageRef = useRef<HTMLDivElement>(null);
   const machineRef = useRef<Machine | undefined>(undefined);
-  // Restarts belong to one system. The stage stays mounted across era switches (so full screen survives), so
-  // a restart is remembered with its system id and simply doesn't apply once another system is running.
+  // Restarts belong to one visit to one system. The stage stays mounted across era switches (so full screen
+  // survives), so the restart is forgotten whenever the running system changes, including on a return trip.
+  // This is React's "adjust state when a prop changes" pattern: compare during render, not in an effect.
   const [restart, setRestart] = useState<{ id: string; count: number; at: number } | undefined>();
+  const [runningId, setRunningId] = useState(spec.id);
+  if (runningId !== spec.id) {
+    setRunningId(spec.id);
+    setRestart(undefined);
+  }
   const restarted = restart?.id === spec.id ? restart : undefined;
   const bootNonce = restarted?.count ?? 0;
   const [saving, setSaving] = useState(false);
@@ -67,7 +74,8 @@ export function Stage({
   const state = bootNonce === 0 ? initialState : undefined;
 
   /** Save the machine (if it can) before leaving it, then run `leave`. Never blocks leaving for long. */
-  const leave = async (then: () => void) => {
+  const leave = async (then: (clickedAt: number) => void) => {
+    const clickedAt = performance.now();
     const machine = machineRef.current;
     if (saving) return;
     if (machine?.saveState && machine.capabilities.saveState && onSaveState) {
@@ -81,7 +89,7 @@ export function Stage({
         setSaving(false);
       }
     }
-    then();
+    then(clickedAt);
   };
   const [captured, setCaptured] = useState(false);
 

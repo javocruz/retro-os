@@ -4,6 +4,17 @@ import { watchProblems } from "./helpers";
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
+/** Record when every real click happens (capturing listener, so before React's handlers run). */
+const recordClicks = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { __clicks: number[] };
+    w.__clicks = [];
+    // performance.now() at dispatch, not event.timeStamp: WebKit's timeStamp uses a different clock.
+    document.addEventListener("click", () => w.__clicks.push(performance.now()), true);
+  });
+const lastClick = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __clicks: number[] }).__clicks.at(-1)!);
+
 const phases = (page: Page, systemId: string) =>
   page.evaluate(
     (id) =>
@@ -17,8 +28,9 @@ const phases = (page: Page, systemId: string) =>
 test("a cold PC boot records every phase, in order, from the click", async ({ page }) => {
   const { assertClean } = watchProblems(page);
   await page.goto("/?system=freedos&debug=perf");
-  const clickedAt = await page.evaluate(() => performance.now());
+  await recordClicks(page);
   await page.getByRole("button", { name: /Power on|Resume/ }).click();
+  const clickedAt = await lastClick(page);
   await expect(page.locator(".v86-text")).toContainText("A:\\>", { timeout: 30_000 });
 
   await expect
@@ -28,7 +40,7 @@ test("a cold PC boot records every phase, in order, from the click", async ({ pa
   const powerOn = await page.evaluate(
     () => performance.getEntriesByName("retroos:boot:freedos:power-on")[0]!.startTime,
   );
-  expect(powerOn - clickedAt).toBeLessThan(250);
+  expect(Math.abs(powerOn - clickedAt)).toBeLessThan(50);
 
   const overlay = page.locator(".perf-overlay");
   for (const p of ["code-loaded", "assets-loaded", "running", "desktop"])
@@ -128,13 +140,14 @@ test("a restart doesn't follow the visitor to the next era", async ({ page }) =>
   await expect(page.locator(".machine")).toHaveAttribute("data-status", "running", { timeout: 30_000 });
   await page.getByRole("button", { name: "Restart" }).click();
   await page.waitForTimeout(1_500);
-  const clickedAt = await page.evaluate(() => performance.now());
+  await recordClicks(page);
   await page.getByRole("button", { name: "Next era" }).click();
+  const clickedAt = await lastClick(page);
   await expect(page.getByRole("toolbar", { name: "NeXTSTEP 3.3 controls" })).toBeVisible();
   const powerOn = await page.evaluate(
     () => performance.getEntriesByName("retroos:boot:nextstep-3.3:power-on")[0]!.startTime,
   );
-  expect(Math.abs(powerOn - clickedAt)).toBeLessThan(250);
+  expect(Math.abs(powerOn - clickedAt)).toBeLessThan(50);
 });
 
 test("a disk-image error doesn't carry over to another system's panel", async ({ page }) => {
@@ -148,4 +161,43 @@ test("a disk-image error doesn't carry over to another system's panel", async ({
   await page.getByRole("option", { name: /Windows 98/ }).click();
   await expect(page.getByRole("heading", { name: "Windows 98" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("returning to a restarted system resumes it and times the boot from the return click", async ({
+  page,
+}) => {
+  await page.goto("/?system=freedos");
+  await page.getByRole("button", { name: /Power on|Resume/ }).click();
+  await expect(page.locator(".v86-text")).toContainText("A:\\>", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Restart" }).click();
+  await expect(page.locator(".v86-text")).toContainText("A:\\>", { timeout: 30_000 });
+  // Leave a mark only the saved state can bring back.
+  await page.locator(".stage-screen").click();
+  await page.keyboard.type("echo came-back", { delay: 30 });
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".v86-text")).toContainText("came-back");
+  await page.keyboard.down("Escape");
+  await page.waitForTimeout(1_000);
+  await page.keyboard.up("Escape");
+
+  await page.getByRole("button", { name: "Next era" }).click(); // saves FreeDOS, goes to NeXTSTEP
+  await expect(page.getByRole("toolbar", { name: "NeXTSTEP 3.3 controls" })).toBeVisible();
+  await recordClicks(page);
+  await page.getByRole("button", { name: "Previous era" }).click();
+  const backAt = await lastClick(page);
+  await expect(page.getByRole("toolbar", { name: "FreeDOS controls" })).toBeVisible();
+
+  const canKeep = await page.evaluate(async () => {
+    try {
+      await (await navigator.storage.getDirectory()).getDirectoryHandle("states");
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  if (canKeep) await expect(page.locator(".v86-text")).toContainText("came-back", { timeout: 15_000 });
+  const powerOns = await page.evaluate(() =>
+    performance.getEntriesByName("retroos:boot:freedos:power-on").map((m) => m.startTime),
+  );
+  expect(Math.abs(powerOns.at(-1)! - backAt)).toBeLessThan(50);
 });

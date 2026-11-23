@@ -147,9 +147,9 @@ export function Launcher() {
     }, CRT_OFF_MS);
   };
 
-  const powerOn = async (id: string) => {
-    // The boot timeline counts from here, so the CRT animation and state loading are included.
-    const clickedAt = performance.now();
+  const powerOn = async (id: string, clickedAt = performance.now()) => {
+    // The boot timeline counts from the click (passed in when an era switch first saved the old machine),
+    // so saving, the CRT animation and state loading are all included.
     setSelectedId(id);
     if (health.level === "blocked") return;
     if (!canBoot(id)) {
@@ -170,9 +170,9 @@ export function Launcher() {
     });
   };
 
-  const step = (dir: -1 | 1) => {
+  const step = (dir: -1 | 1, clickedAt: number) => {
     if (!poweredId) return;
-    void powerOn(neighbour(poweredId, dir).id);
+    void powerOn(neighbour(poweredId, dir).id, clickedAt);
   };
 
   const pickImage = async (file: File) => {
@@ -248,8 +248,8 @@ export function Launcher() {
               startedAt={bootStartedAt}
               onSaveState={fingerprintFor(powered.id) ? (st) => saveState(powered.id, st) : undefined}
               switching={switching}
-              onPrev={() => step(-1)}
-              onNext={() => step(1)}
+              onPrev={(at) => step(-1, at)}
+              onNext={(at) => step(1, at)}
               onPowerOff={() => afterSwitchOff(() => setPoweredId(undefined))}
             />
           </ErrorBoundary>
