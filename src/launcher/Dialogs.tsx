@@ -1,5 +1,8 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
+/** Where takedown requests go (docs/LEGAL.md). */
+export const TAKEDOWN_EMAIL = "javiercruzvill123@gmail.com";
+
 /** A native <dialog>: focus trap, Esc to close and a backdrop come from the browser. */
 export function Dialog({
   open,
@@ -89,8 +92,8 @@ export function LegalContent() {
       </p>
       <h3>Takedown</h3>
       <p>
-        If you own something on this site and want it removed, we will remove it. A contact address will be
-        published here before the site opens to the public.
+        If you own something on this site and want it removed, write to{" "}
+        <a href={`mailto:${TAKEDOWN_EMAIL}`}>{TAKEDOWN_EMAIL}</a> and we will remove it.
       </p>
     </>
   );

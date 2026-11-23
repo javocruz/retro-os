@@ -140,6 +140,10 @@ test("demo flow", async ({ page }) => {
     await expect(page.getByRole("dialog", { name: "Legal" })).toContainText(
       "We host no Apple or Microsoft software",
     );
+    await expect(page.getByRole("link", { name: "javiercruzvill123@gmail.com" })).toHaveAttribute(
+      "href",
+      "mailto:javiercruzvill123@gmail.com",
+    );
     await page.getByRole("button", { name: "Close" }).click();
   });
 

@@ -54,11 +54,10 @@ Status as of 2026-11-23 (overnight build); "verified" means an automated test ch
 - [x] The timeline works with keyboard only, at 390 px and at 1440 px, with no horizontal page scroll. Verified
       (arrow keys, Home/End, axe, overflow check at 390 px).
 - [ ] Legal page, credits (Infinite Mac, v86) and takedown contact are live. Credits and legal text done;
-      **takedown contact needs the owner**; not deployed yet.
+      takedown contact added; not deployed yet.
 - [x] `make check` and `make smoke` pass in CI.
 
 ## Open questions
 
 - Name and domain (D5).
-- Takedown contact address.
 - OK to depend on Infinite Mac's embed for every Apple system (D3)?

@@ -36,10 +36,11 @@ and the findings in docs/RESEARCH.md.
 ## Takedown
 
 The launcher links to a takedown page with a contact address and the promise to remove anything on request,
-like the Virtual OS Museum. **The owner must supply the contact address before launch.**
+like the Virtual OS Museum. Contact: javiercruzvill123@gmail.com (in the Legal dialog, `TAKEDOWN_EMAIL` in
+src/launcher/Dialogs.tsx).
 
 ## Before launch
 
-- [ ] Contact address for takedowns.
+- [x] Contact address for takedowns.
 - [ ] Courtesy note to Infinite Mac's maintainer about embedding at our expected traffic.
 - [ ] Visible credit to Infinite Mac and v86 in the launcher (done in the About panel).
