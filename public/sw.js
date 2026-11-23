@@ -56,8 +56,13 @@ function cacheable(response) {
   return response && response.ok && response.status === 200 && response.type === "basic";
 }
 
+// ignoreVary: the page requests its scripts as CORS module loads (with an Origin header) while install cached
+// them with plain requests; a `Vary: Origin` from the server would make them miss. Safe here: these are our
+// own, same-origin files whose content never depends on who asked.
+const MATCH = { ignoreVary: true };
+
 async function cacheFirst(request, cacheName) {
-  const cached = await caches.match(request);
+  const cached = await caches.match(request, MATCH);
   if (cached) return cached;
   const response = await fetch(request);
   if (cacheable(response)) (await caches.open(cacheName)).put(request, response.clone());
@@ -71,7 +76,7 @@ async function networkFirst(request, cacheName) {
     if (cacheable(response)) (await caches.open(cacheName)).put("/", response.clone());
     return response;
   } catch (err) {
-    const cached = await caches.match("/");
+    const cached = await caches.match("/", MATCH);
     if (cached) return cached;
     throw err;
   }
@@ -79,7 +84,7 @@ async function networkFirst(request, cacheName) {
 
 async function staleWhileRevalidate(request, cacheName) {
   const cache = await caches.open(cacheName);
-  const cached = await cache.match(request);
+  const cached = await cache.match(request, MATCH);
   const refresh = fetch(request)
     .then((response) => {
       if (cacheable(response)) cache.put(request, response.clone());

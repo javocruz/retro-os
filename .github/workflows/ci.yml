@@ -21,6 +21,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: make check
       - run: pnpm build
+      - run: pnpm exec node scripts/check-budgets.mjs
       # Fails on known high or critical vulnerabilities in any dependency.
       - run: pnpm audit --audit-level=high
 

@@ -3,6 +3,7 @@
  * Skipped when the visitor asked to save data or is on a slow connection.
  */
 import { INFINITE_MAC_ORIGIN } from "../machines/infinite-mac";
+import { prefetchPc } from "../machines/v86";
 import type { SystemSpec } from "../machines/types";
 
 type Connection = { saveData?: boolean; effectiveType?: string };
@@ -20,8 +21,7 @@ export function prefetchFor(spec: SystemSpec, doc: Document = document): void {
   const connection = (navigator as Navigator & { connection?: Connection }).connection;
   if (!shouldPrefetch(connection)) return;
   if (spec.engine.kind === "v86") {
-    const engine = spec.engine;
-    void import("../machines/v86").then((m) => m.prefetchPc(engine));
+    void prefetchPc(spec.engine);
   } else if (!doc.querySelector(`link[rel="preconnect"][href="${INFINITE_MAC_ORIGIN}"]`)) {
     const link = doc.createElement("link");
     link.rel = "preconnect";
