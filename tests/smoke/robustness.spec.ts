@@ -93,10 +93,11 @@ test("a Mac says it needs a connection when the visitor is offline, and the cont
 test("a Mac says Infinite Mac can't be reached when it is down", async ({ page }) => {
   const { problems } = watchProblems(page, [/ERR_CONNECTION_REFUSED/]);
   await page.route("https://infinitemac.org/**", (route) => route.abort("connectionrefused"));
-  await page.goto("/?system=system-1");
+  // short-timeouts: the verdict comes at the soft timeout, 1.5 s here instead of 20 s (see debug.ts).
+  await page.goto("/?system=system-1&debug=short-timeouts");
   await powerOn(page);
   const alert = page.getByRole("alert").filter({ hasText: "could not start" });
-  await expect(alert).toContainText("Infinite Mac can't be reached right now");
+  await expect(alert).toContainText("Infinite Mac can't be reached right now", { timeout: 10_000 });
   await expect(page.getByRole("button", { name: "Restart" })).toBeEnabled();
   await page.getByRole("button", { name: "Power off" }).click();
   await expect(page.getByRole("button", { name: /Power on|Resume/ })).toBeVisible();

@@ -52,6 +52,11 @@ export function MachineView({
   const [frozen, setFrozen] = useState(false);
   // Bumped by "Keep waiting" so the watchdog starts a fresh window.
   const [rearm, setRearm] = useState(0);
+  const frozenRef = useRef<HTMLDivElement>(null);
+  // A prompt that appears on its own would otherwise leave keyboard users on a control behind it.
+  useEffect(() => {
+    if (frozen) frozenRef.current?.focus();
+  }, [frozen]);
   const onMachineRef = useRef(onMachine);
   useEffect(() => {
     onMachineRef.current = onMachine;
@@ -170,7 +175,7 @@ export function MachineView({
         </p>
       )}
       {frozen && (
-        <div className="machine-error" role="alert">
+        <div className="machine-error" role="alert" tabIndex={-1} ref={frozenRef}>
           <p className="machine-error-title">This machine seems frozen.</p>
           <p>Nothing has run for a while. Restart it, or give it a little longer.</p>
           <div className="machine-error-actions">

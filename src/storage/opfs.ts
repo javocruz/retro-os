@@ -35,6 +35,17 @@ export async function opfsUsable(): Promise<boolean> {
   }
 }
 
+/**
+ * Run `fn` while holding a lock named after one system's stored files, so two tabs can't interleave a save,
+ * a delete and a timestamp update of the same system. Where the Web Locks API is missing (older browsers,
+ * the node test environment) it just runs `fn`.
+ */
+export function withStorageLock<T>(systemId: string, fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  if (!locks) return fn();
+  return locks.request(`retroos:storage:${systemId}`, fn);
+}
+
 /** A named folder in OPFS, created on first use. */
 export async function opfsDir(name: string): Promise<DirectoryLike> {
   const root = await navigator.storage.getDirectory();
@@ -141,6 +152,8 @@ export type StoredItem<M> = {
   systemId: string;
   /** Bytes in the data file (0 when it is missing). */
   size: number;
+  /** When the data file or metadata was last written (ms since the epoch); 0 when unknown. */
+  modifiedAt: number;
   /** Absent for orphaned data, garbage metadata, or metadata from a newer version. */
   meta?: M;
   newer: boolean;
@@ -159,11 +172,15 @@ export async function listItems<M>(
   }
   const items: StoredItem<M>[] = [];
   for (const systemId of [...ids].sort()) {
-    const size = (await fileSize(dir, `${systemId}.${dataExt}`)) ?? 0;
+    const data = await readFile(dir, `${systemId}.${dataExt}`);
+    const size = data?.size ?? 0;
+    const metaFile = await readFile(dir, `${systemId}.json`);
+    const modifiedAt = Math.max(data?.lastModified ?? 0, metaFile?.lastModified ?? 0);
     const result = await readMeta(dir, `${systemId}.json`, migrate);
     items.push({
       systemId,
       size,
+      modifiedAt,
       meta: result?.kind === "ok" ? result.meta : undefined,
       newer: result?.kind === "newer",
     });

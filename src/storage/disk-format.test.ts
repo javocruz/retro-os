@@ -73,7 +73,10 @@ describe("inspectDisk: raw images", () => {
   it("blocks a .iso without the CD001 marker instead of booting it as a disk", () => {
     const r = inspect(iso(64 * 1024, false), "install.iso");
     expect(r.verdict).toMatchObject({ level: "blocked" });
-    expect((r.verdict as { message: string }).message).toContain("isn't a CD image");
+    const { message } = r.verdict as { message: string };
+    expect(message).toContain("isn't an ISO 9660 CD image");
+    expect(message).toContain("UDF");
+    expect(message).not.toContain("damaged");
   });
 });
 
@@ -97,8 +100,14 @@ describe("inspectDisk: ISO 9660", () => {
     expect(inspect(b, "hybrid.iso").media).toBe("cdrom");
   });
 
-  it("rejects an ISO whose size is not a whole number of sectors", () => {
-    expect(inspect(iso(64 * 1024 + 512), "odd.iso").verdict.level).toBe("blocked");
+  it("warns, and still boots it as a CD, when the size is a multiple of 512 but not 2048", () => {
+    const r = inspect(iso(64 * 1024 + 512), "padded.iso");
+    expect(r.verdict.level).toBe("warning");
+    expect(r.media).toBe("cdrom");
+  });
+
+  it("rejects an ISO that cuts a 512-byte sector", () => {
+    expect(inspect(iso(64 * 1024 + 100), "odd.iso").verdict.level).toBe("blocked");
   });
 
   it("copes with a file shorter than the marker's offset", () => {

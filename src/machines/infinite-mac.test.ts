@@ -49,11 +49,11 @@ function fakeDom() {
   return { win, frameWindow, iframe };
 }
 
-function boot(options: InfiniteMacOptions) {
+function boot(options: InfiniteMacOptions, extra: Partial<BootOptions> = {}) {
   const labels: string[] = [];
   const container = { replaceChildren() {} } as unknown as HTMLElement;
   const machine = new InfiniteMacMachine(spec, options);
-  const opts: BootOptions = { container, onProgress: (_p, l) => labels.push(l) };
+  const opts: BootOptions = { container, onProgress: (_p, l) => labels.push(l), ...extra };
   const result = machine.boot(opts);
   // Settled promises that nobody awaits yet must not count as unhandled.
   result.catch(() => {});
@@ -96,23 +96,107 @@ describe("Infinite Mac boot health", () => {
     await expect(result).rejects.toThrow(OFFLINE_MESSAGE);
   });
 
-  it("says Infinite Mac can't be reached when the probe fails at the network level", async () => {
+  it("says Infinite Mac can't be reached when the probe failed and the soft timeout passes unloaded", async () => {
     const { result } = boot({
       isOnline: () => true,
       probe: () => Promise.reject(new TypeError("Failed to fetch")),
+      softTimeoutMs: 1000,
+      hardTimeoutMs: 5000,
     });
-    await expect(result).rejects.toThrow(UNREACHABLE_MESSAGE);
+    const assertion = expect(result).rejects.toThrow(UNREACHABLE_MESSAGE);
+    await vi.advanceTimersByTimeAsync(1000);
+    await assertion;
+  });
+
+  it("does not fail a healthy boot just because the probe was rejected", async () => {
+    const { result, labels } = boot({
+      isOnline: () => true,
+      probe: () => Promise.reject(new TypeError("Failed to fetch")),
+      softTimeoutMs: 1000,
+      hardTimeoutMs: 5000,
+    });
+    await vi.advanceTimersByTimeAsync(500);
+    loaded();
+    await expect(result).resolves.toBeUndefined();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(labels).not.toContain(SLOW_LABEL);
+  });
+
+  it("fails when the probe is rejected after the soft timeout and nothing has loaded", async () => {
+    let rejectProbe!: (e: Error) => void;
+    const { result } = boot({
+      isOnline: () => true,
+      probe: () => new Promise<never>((_, rej) => (rejectProbe = rej)),
+      softTimeoutMs: 1000,
+      hardTimeoutMs: 5000,
+    });
+    const assertion = expect(result).rejects.toThrow(UNREACHABLE_MESSAGE);
+    await vi.advanceTimersByTimeAsync(1000);
+    rejectProbe(new TypeError("late"));
+    await assertion;
   });
 
   it("does not report boot progress after failing, when the frame's error page finishes loading", async () => {
     const { result, labels } = boot({
       isOnline: () => true,
       probe: () => Promise.reject(new TypeError("down")),
+      softTimeoutMs: 1000,
+      hardTimeoutMs: 5000,
     });
-    await expect(result).rejects.toThrow(UNREACHABLE_MESSAGE);
+    const assertion = expect(result).rejects.toThrow(UNREACHABLE_MESSAGE);
+    await vi.advanceTimersByTimeAsync(1000);
+    await assertion;
     const before = labels.length;
     dom.iframe.dispatchEvent(new Event("load"));
     expect(labels).toHaveLength(before);
+  });
+
+  it("ignores messages from the frame once the boot has failed", async () => {
+    const onPhase = vi.fn();
+    const onStop = vi.fn();
+    const { result, labels } = boot(
+      { isOnline: () => true, probe: reachable, softTimeoutMs: 1000, hardTimeoutMs: 5000 },
+      { onPhase, onStop },
+    );
+    const assertion = expect(result).rejects.toThrow(/did not finish loading/);
+    await vi.advanceTimersByTimeAsync(5000);
+    await assertion;
+    loaded();
+    expect(labels).not.toContain("Running");
+    expect(onPhase).not.toHaveBeenCalledWith("running");
+    expect(onStop).not.toHaveBeenCalled();
+  });
+
+  it("still reports a crash after the machine loaded", async () => {
+    const onStop = vi.fn();
+    const { result } = boot({ isOnline: () => true, probe: reachable }, { onStop });
+    loaded();
+    await result;
+    const event = new Event("message");
+    Object.assign(event, {
+      origin: "https://infinitemac.org",
+      source: dom.frameWindow,
+      data: { type: "emulator_error", error: "boom" },
+    });
+    dom.win.dispatchEvent(event);
+    expect(onStop).toHaveBeenCalledWith({ kind: "error", message: "boom" });
+  });
+
+  it("does not start when the signal is already aborted", async () => {
+    const abort = new AbortController();
+    abort.abort();
+    const { result } = boot({ isOnline: () => true, probe: reachable }, { signal: abort.signal });
+    await expect(result).rejects.toMatchObject({ name: "AbortError" });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("destroy() stops the boot's timers and listeners", async () => {
+    const { machine, labels } = boot({ isOnline: () => true, probe: reachable, softTimeoutMs: 1000 });
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    await machine.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+    loaded();
+    expect(labels).not.toContain("Running");
   });
 
   it("does not wait for a slow probe and ignores a failure after the machine loaded", async () => {

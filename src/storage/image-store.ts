@@ -13,6 +13,7 @@ import {
   readMeta,
   removeQuietly,
   safeId,
+  withStorageLock,
   writeJson,
   type DirectoryLike,
   type StoredItem,
@@ -42,7 +43,7 @@ const IMAGE_STEPS: readonly MigrationStep[] = [
 
 export const migrateImageMeta = (raw: unknown) => migrateMeta<StoredImage>(raw, IMAGE_STEPS, isStoredImage);
 
-export type ImageCheck = { ok: true } | { ok: false; reason: string };
+export type ImageCheck = { ok: true; warning?: string } | { ok: false; reason: string };
 
 const ARCHIVE = /\.(zip|7z|rar|gz|tgz|xz|bz2|sit|hqx)$/i;
 const MIN_HARD_DISK = 1024 * 1024;
@@ -62,11 +63,18 @@ export function checkImage(file: { name: string; size: number }, format: DiskFor
   }
   if (format === "iso") {
     // CD sectors are 2048 bytes; the first 16 are reserved, so a real image is at least 32 KiB.
-    if (file.size % 2048 !== 0 || file.size < MIN_ISO) {
+    if (file.size % 512 !== 0 || file.size < MIN_ISO) {
       return {
         ok: false,
-        reason:
-          "That CD image is damaged or incomplete (its size isn't a whole number of 2048-byte sectors).",
+        reason: "That CD image is damaged or incomplete (it is too small or cut off mid-sector).",
+      };
+    }
+    // Some tools pad images to 512 bytes; the CD drive still reads them, so warn instead of refusing.
+    if (file.size % 2048 !== 0) {
+      return {
+        ok: true,
+        warning:
+          "This CD image's size isn't a whole number of 2048-byte sectors, so it may be cut short. It may still work.",
       };
     }
     return { ok: true };
@@ -88,15 +96,22 @@ export class ImageStore {
     this.#root = root;
   }
 
-  async save(systemId: string, file: File, media: DiskMedia = "hdd"): Promise<StoredImage> {
+  save(systemId: string, file: File, media: DiskMedia = "hdd"): Promise<StoredImage> {
+    return withStorageLock(systemId, () => this.#save(systemId, file, media));
+  }
+
+  async #save(systemId: string, file: File, media: DiskMedia): Promise<StoredImage> {
     const dir = await this.#root();
     await assertNotNewer(dir, metaKey(systemId), migrateImageMeta);
+    const previous = await readMeta(dir, metaKey(systemId), migrateImageMeta);
     const handle = await dir.getFileHandle(imageKey(systemId), { create: true });
     const writable = await handle.createWritable();
     try {
       await file.stream().pipeTo(writable);
     } catch (err) {
-      await removeQuietly(dir, imageKey(systemId));
+      // A failed write leaves the previous copy intact (the browser swaps the new bytes in only on close), so
+      // while that copy has metadata it is still a good image and must stay. Only a first-time save is junk.
+      if (previous?.kind !== "ok") await removeQuietly(dir, imageKey(systemId));
       throw err;
     }
     const now = new Date().toISOString();
@@ -129,16 +144,19 @@ export class ImageStore {
   }
 
   /** Record that this image just booted a machine. Best effort: a failed write never stops a boot. */
-  async touch(systemId: string): Promise<void> {
-    try {
-      const dir = await this.#root();
-      const read = await readMeta(dir, metaKey(systemId), migrateImageMeta);
-      if (read?.kind === "ok") {
-        await writeJson(dir, metaKey(systemId), { ...read.meta, lastUsedAt: new Date().toISOString() });
+  touch(systemId: string): Promise<void> {
+    return withStorageLock(systemId, async () => {
+      try {
+        const dir = await this.#root();
+        // Read inside the lock: a delete or re-save from another tab may have changed it since we were asked.
+        const read = await readMeta(dir, metaKey(systemId), migrateImageMeta);
+        if (read?.kind === "ok") {
+          await writeJson(dir, metaKey(systemId), { ...read.meta, lastUsedAt: new Date().toISOString() });
+        }
+      } catch {
+        // not worth surfacing
       }
-    } catch {
-      // not worth surfacing
-    }
+    });
   }
 
   /** Every image in the folder, orphaned ones included. */
@@ -146,9 +164,11 @@ export class ImageStore {
     return listItems(await this.#root(), "img", migrateImageMeta);
   }
 
-  async remove(systemId: string): Promise<void> {
-    const dir = await this.#root();
-    await removeQuietly(dir, imageKey(systemId), metaKey(systemId));
+  remove(systemId: string): Promise<void> {
+    return withStorageLock(systemId, async () => {
+      const dir = await this.#root();
+      await removeQuietly(dir, imageKey(systemId), metaKey(systemId));
+    });
   }
 }
 

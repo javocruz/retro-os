@@ -30,11 +30,14 @@ const formatDate = (iso: string) => {
 export function StorageContent({
   open,
   stores,
+  runningId,
   onDeleted,
 }: {
   open: boolean;
   /** undefined while probing; null when this browser can't keep files. */
   stores: Stores | null | undefined;
+  /** The powered-on system: its disk image is in use, so it can't be deleted until it is off. */
+  runningId?: string;
   /** The launcher forgets its in-memory copy of what was deleted. */
   onDeleted(kind: Kind, systemId: string): void;
 }) {
@@ -120,14 +123,30 @@ export function StorageContent({
         : item.newer
           ? `${formatBytes(item.size)}, saved by a newer version of TestOS`
           : `${formatBytes(item.size)}, incomplete or unreadable`;
-      const asking = confirming?.kind === kind && confirming.id === item.systemId;
+      const inUse = kind === "image" && item.systemId === runningId;
+      const asking = !inUse && confirming?.kind === kind && confirming.id === item.systemId;
       return (
         <li key={`${kind}:${item.systemId}`} className="storage-row">
           <span className="storage-row-main">
             <strong>{title}</strong>
             <span className="storage-row-meta">{detail}</span>
           </span>
-          {asking ? (
+          {inUse ? (
+            <span className="storage-actions">
+              <button
+                type="button"
+                className="storage-button"
+                aria-label={`Delete ${label}`}
+                aria-describedby={`in-use-${item.systemId}`}
+                disabled
+              >
+                Delete
+              </button>
+              <span id={`in-use-${item.systemId}`} className="storage-row-meta">
+                Power off {system} first.
+              </span>
+            </span>
+          ) : asking ? (
             <span className="storage-actions" role="group" aria-label={`Delete ${label}?`}>
               <span>Delete?</span>
               <button

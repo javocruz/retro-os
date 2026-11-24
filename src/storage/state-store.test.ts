@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { V86_VERSION } from "../machines/v86";
 import { SYSTEMS_BY_ID } from "../systems";
 import { memoryDir } from "./memory-dir.test-helper";
@@ -199,5 +199,122 @@ describe("StateStore.makeRoom", () => {
     files.set("junk.state", new Uint8Array(50));
     const result = await store.makeRoom("windows-95", 40, withFree(50 * MB + 15));
     expect(result.evicted).toEqual(["junk"]);
+  });
+});
+
+describe("StateStore.makeRoom and in-flight saves", () => {
+  const MB = 1024 * 1024;
+  const tight = { usage: 500 * MB - (50 * MB + 15), quota: 500 * MB };
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("leaves a recent state without metadata alone: another tab may be saving it", async () => {
+    vi.setSystemTime(new Date("2026-11-24T12:00:00Z"));
+    const { dir, files } = memoryDir();
+    const store = new StateStore(async () => dir);
+    // Written through the directory API just now, with no metadata yet (the metadata is written last).
+    const w = await (await dir.getFileHandle("other.state", { create: true })).createWritable();
+    await w.write(new Uint8Array(50));
+    await w.close();
+
+    expect(await store.makeRoom("windows-95", 40, tight)).toEqual({ ok: false, evicted: [] });
+    expect(files.has("other.state")).toBe(true);
+  });
+
+  it("evicts that same orphan once it has been there for a while", async () => {
+    vi.setSystemTime(new Date("2026-11-24T12:00:00Z"));
+    const { dir, files } = memoryDir();
+    const store = new StateStore(async () => dir);
+    const w = await (await dir.getFileHandle("other.state", { create: true })).createWritable();
+    await w.write(new Uint8Array(50));
+    await w.close();
+
+    vi.setSystemTime(new Date("2026-11-24T12:11:00Z"));
+    expect(await store.makeRoom("windows-95", 40, tight)).toEqual({ ok: true, evicted: ["other"] });
+    expect(files.has("other.state")).toBe(false);
+  });
+});
+
+describe("StateStore across tabs", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** A directory that runs `hook` the first time the state file is opened for reading. */
+  function racing(hook: () => Promise<void>) {
+    const { dir, files } = memoryDir();
+    let armed = false;
+    const wrapped = {
+      ...dir,
+      keys: dir.keys.bind(dir),
+      removeEntry: dir.removeEntry.bind(dir),
+      async getFileHandle(name: string, opts?: { create?: boolean }) {
+        if (armed && name === "freedos.state" && !opts?.create) {
+          armed = false;
+          await hook();
+        }
+        return dir.getFileHandle(name, opts);
+      },
+    } as typeof dir;
+    return { dir: wrapped, files, arm: () => (armed = true) };
+  }
+
+  it("does not overwrite a newer save with the old metadata when loading touches it", async () => {
+    vi.setSystemTime(new Date("2026-11-24T10:00:00Z"));
+    const fp = stateFingerprint(freedos);
+    const self: { store?: StateStore } = {};
+    const race = racing(async () => {
+      vi.setSystemTime(new Date("2026-11-24T11:00:00Z"));
+      await self.store!.save("freedos", fp, new Uint8Array([9, 9, 9]).buffer);
+    });
+    const store = new StateStore(async () => race.dir);
+    self.store = store;
+    await store.save("freedos", fp, new Uint8Array([1, 2, 3]).buffer);
+    race.arm();
+    vi.setSystemTime(new Date("2026-11-24T12:00:00Z"));
+    await store.load("freedos", fp);
+
+    const meta = JSON.parse(new TextDecoder().decode(race.files.get("freedos.json"))) as {
+      size: number;
+      savedAt: string;
+    };
+    expect(meta.size).toBe(3);
+    expect(meta.savedAt).toBe("2026-11-24T11:00:00.000Z");
+  });
+
+  it("does not recreate metadata for a state another tab deleted while loading", async () => {
+    vi.setSystemTime(new Date("2026-11-24T10:00:00Z"));
+    const fp = stateFingerprint(freedos);
+    const self: { store?: StateStore } = {};
+    const race = racing(async () => {
+      await self.store!.remove("freedos");
+    });
+    const store = new StateStore(async () => race.dir);
+    self.store = store;
+    await store.save("freedos", fp, new Uint8Array([1, 2, 3]).buffer);
+    race.arm();
+    await store.load("freedos", fp);
+    expect(race.files.has("freedos.json")).toBe(false);
+  });
+
+  it("takes the per-system lock for save, remove and touch", async () => {
+    const names: string[] = [];
+    vi.stubGlobal("navigator", {
+      locks: {
+        request: <T>(name: string, fn: () => Promise<T>) => {
+          names.push(name);
+          return fn();
+        },
+      },
+    });
+    const { dir } = memoryDir();
+    const store = new StateStore(async () => dir);
+    const fp = stateFingerprint(freedos);
+    await store.save("freedos", fp, new ArrayBuffer(4));
+    await store.load("freedos", fp);
+    await store.remove("freedos");
+    expect(names).toEqual(Array(3).fill("retroos:storage:freedos"));
   });
 });

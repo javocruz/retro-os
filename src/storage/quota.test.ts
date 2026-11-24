@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { chooseEvictions, fitsInQuota, formatBytes, freeBytes, safetyMargin, shortfall } from "./quota";
+import {
+  chooseEvictions,
+  fitsInQuota,
+  formatBytes,
+  freeBytes,
+  netBytes,
+  safetyMargin,
+  shortfall,
+} from "./quota";
 
 const MB = 1024 * 1024;
 const GB = 1024 * MB;
@@ -79,5 +87,16 @@ describe("formatBytes", () => {
     expect(formatBytes(2048)).toBe("2 KB");
     expect(formatBytes(12 * MB)).toBe("12 MB");
     expect(formatBytes(1.5 * GB)).toBe("1.5 GB");
+  });
+});
+
+describe("netBytes", () => {
+  it("counts only what a replacement adds on top of the copy it replaces", () => {
+    const estimate = { usage: 900 * MB, quota: 1000 * MB }; // 100 MB free, margin 100 MB
+    // A 300 MB image does not fit alone, but over an existing 300 MB copy it adds nothing.
+    expect(shortfall(estimate, 300 * MB)).toBeGreaterThan(0);
+    expect(shortfall(estimate, netBytes(300 * MB, 300 * MB))).toBe(0);
+    expect(netBytes(300 * MB, 400 * MB)).toBe(0);
+    expect(netBytes(300 * MB)).toBe(300 * MB);
   });
 });

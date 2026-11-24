@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { SYSTEMS_BY_ID } from "../systems";
 import { ImageStore } from "../storage/image-store";
 import { opfsUsable, requestPersistence } from "../storage/opfs";
-import { formatBytes, freeBytes, getEstimate, shortfall } from "../storage/quota";
+import { formatBytes, freeBytes, getEstimate, netBytes, shortfall } from "../storage/quota";
 import { StateStore, stateFingerprint, type SavedState } from "../storage/state-store";
 import { capabilityRows, detectCapabilities, verdict } from "../platform/capabilities";
 import { AboutContent, Dialog, LegalContent } from "./Dialogs";
@@ -240,7 +240,10 @@ export function Launcher() {
       return;
     }
     const estimate = await getEstimate();
-    if (shortfall(estimate, file.size) > 0) {
+    // Replacing a kept image frees its bytes first, so only the difference has to fit.
+    const current = byo[id];
+    const replaced = current?.kind === "ready" && current.persisted ? (current.meta?.size ?? 0) : 0;
+    if (shortfall(estimate, netBytes(file.size, replaced)) > 0) {
       // Don't start a copy that can't finish: boot from the file in memory this visit instead.
       const note = `Not enough space to keep it: it needs ${formatBytes(file.size)} and this browser has ${formatBytes(freeBytes(estimate) ?? 0)} free. Free some space under Storage, or pick it again next visit.`;
       setByo((b) => ({ ...b, [id]: { kind: "ready", file, media, warning, persisted: false, note } }));
@@ -374,7 +377,12 @@ export function Launcher() {
         />
       </Dialog>
       <Dialog open={dialog === "storage"} title="Storage" onClose={() => setDialog(undefined)}>
-        <StorageContent open={dialog === "storage"} stores={stores} onDeleted={storageDeleted} />
+        <StorageContent
+          open={dialog === "storage"}
+          stores={stores}
+          runningId={poweredId}
+          onDeleted={storageDeleted}
+        />
       </Dialog>
       <Dialog open={dialog === "legal"} title="Legal" onClose={() => setDialog(undefined)}>
         <LegalContent />

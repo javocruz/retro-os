@@ -26,48 +26,34 @@ full, corrupt state, frozen guest, wrong file) ends in a clear, recoverable mess
 - Proof so far: `make check` passes (160 unit tests, 18 files); `make budgets` passes (launcher JS 85.7 of 90 KB:
   close to the limit). Workers reported `make smoke` 37 passed / 2 skipped (EMBED) and the three new specs green
   in Chromium, Firefox and WebKit. A full `ALL_BROWSERS=1` smoke run: 101 passed, 15 skipped, 1 failed in WebKit (item 10).
+- Review fixes (second commit on the branch, `fix: address review of M10 robustness`), items 1 to 10:
+  1. Probe rejection no longer fails a boot; it only turns the soft-timeout "busy" label into "can't be reached"
+     (also when it rejects after the soft timeout). `?debug=short-timeouts` (test builds) shortens the timers.
+  2. `failed` guard and listener removal in the Infinite Mac adapter; `destroy()` runs the cleanup; an aborted
+     signal stops `boot` before it builds anything.
+  3. Storage dialog disables Delete for the running PC's disk image ("Power off X first.").
+  4. Per-system `navigator.locks` around save, remove and touch (opfs.ts `withStorageLock`); touch re-reads
+     inside the lock and skips when the state's `savedAt` changed or the file is gone.
+  5. `makeRoom` keeps metadata-less states modified under 10 minutes ago (`StoredItem.modifiedAt`).
+  6. Re-picking an image subtracts the stored copy's size (`netBytes`); a failed replace keeps the old image.
+  7. ISO sizes that are a multiple of 512 but not 2048 warn instead of blocking.
+  8. `.iso` without CD001 says it isn't an ISO 9660 image (UDF/HFS-only unsupported).
+  9. The frozen-machine prompt takes focus when it appears.
+  10. WebKit: its ephemeral test sessions refuse OPFS, so the app (correctly) says it can't keep the image and
+      never reaches the space check; the smoke test now expects that message there instead of the space note.
 
 ## In progress
 
-The `reviewer` subagent reviewed the branch. Fix these before opening the PR (decisions already made):
-
-1. **Probe kills healthy Mac boots** (src/machines/infinite-mac.ts, `defaultProbe` / `probe(...).catch` in
-   `boot`). A probe rejection must not fail the boot. Record it, and use it only when the soft timeout fires:
-   probe failed and no `emulator_loaded` yet → fail with the "can't be reached" message; otherwise show the
-   "busy" label. Offline still fails fast. Add a test-build switch for short timeouts so the "Infinite Mac down"
-   smoke test doesn't wait 20 s. Unit test: probe rejects but `emulator_loaded` arrives → boot succeeds.
-2. **Messages after `fail` reach the UI** (same file, `#onMessage`): ignore messages once failed (guard), and
-   remove the listener. Also call the settle/cleanup in `destroy()` and check `signal?.aborted` at the top of `boot`.
-3. **Deleting the running PC's disk reboots it** (Launcher.tsx `storageDeleted`, StorageContent `remove`): while
-   that system is powered, disable Delete for its image with a note ("Power off … first"). Smoke test it.
-4. **`touch()` races save/remove across tabs** (image-store.ts `touch`, state-store.ts `#touch`): wrap save,
-   remove and touch per system id in `navigator.locks.request("retroos:storage:<id>", …)` when available
-   (fallback: run directly; tests run in node). Inside touch, re-read and write only if the file still exists and
-   `savedAt` is unchanged.
-5. **Eviction can delete another tab's in-flight save** (state-store.ts `makeRoom`): don't evict orphan states
-   whose file `lastModified` is under 10 minutes old.
-6. **Re-picking an image on a full quota** (Launcher.tsx `pickImage`): subtract the existing stored image's size
-   from the need. In `ImageStore.save`'s catch, don't remove the data file when previous metadata exists.
-7. **ISO size rule** (image-store.ts `checkImage`): a multiple of 512 but not 2048 → warn, not block.
-8. **`.iso` without CD001**: message says it isn't an ISO 9660 CD image (UDF/HFS-only discs aren't supported),
-   not "damaged".
-9. Minor: move focus to the frozen-machine prompt when it appears.
-10. **WebKit smoke failure:** the full `ALL_BROWSERS=1` run gave 101 passed, 15 skipped, 1 failed:
-    `[webkit] tests/smoke/storage.spec.ts:84` "a full browser says so, and the disk image still boots this
-    visit". It was never run in WebKit by its worker. Reproduce with
-    `ALL_BROWSERS=1 pnpm exec playwright test tests/smoke/storage.spec.ts --project=webkit` and fix (or skip
-    in WebKit with a stated reason, e.g. if WebKit's ephemeral test context refuses OPFS).
+Nothing: the review findings are all fixed (see Done). Re-run the `reviewer` subagent on the fixes.
 
 ## Next steps
 
-1. Brief one `worker` with items 1 to 10 above (files named there; definition of done: unit + smoke tests for
-   1, 2, 3, 5, 6; `make fmt`, `make check`, `make smoke`, `ALL_BROWSERS=1 pnpm exec playwright test tests/smoke`).
-2. Review its diff; run the `reviewer` subagent again on the fixes.
-3. Push `feat/m10-robustness`, open the PR to `main`, check CI, bind it with the ccd_pr tools.
-4. Owner decisions still open: delete the four merged branches; branch protection for `main` and secret
+1. Run the `reviewer` subagent again on the fixes.
+2. Push `feat/m10-robustness`, open the PR to `main`, check CI, bind it with the ccd_pr tools.
+3. Owner decisions still open: delete the four merged branches; branch protection for `main` and secret
    scanning (repository settings, need the owner's OK); send the Infinite Mac courtesy email (Gmail draft)
    before any public launch (M13).
-5. Then M11 Testing depth (roadmap).
+4. Then M11 Testing depth (roadmap).
 
 ## Gotchas found
 

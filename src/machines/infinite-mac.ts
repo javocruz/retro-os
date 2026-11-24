@@ -85,6 +85,7 @@ export class InfiniteMacMachine implements Machine {
   readonly capabilities: MachineCapabilities = { saveState: false, volume: false, absoluteMouse: true };
   #iframe: HTMLIFrameElement | undefined;
   #onMessage: ((e: MessageEvent) => void) | undefined;
+  #cleanup: (() => void) | undefined;
   #engine: InfiniteMacEngine;
   #spec: SystemSpec;
   #options: InfiniteMacOptions;
@@ -103,6 +104,7 @@ export class InfiniteMacMachine implements Machine {
       isOnline = () => navigator.onLine,
       probe = defaultProbe,
     } = this.#options;
+    if (signal?.aborted) return Promise.reject(new DOMException("Boot cancelled", "AbortError"));
     // Fail before building anything: nothing here can work without a connection.
     if (!isOnline()) return Promise.reject(new Error(OFFLINE_MESSAGE));
 
@@ -132,20 +134,10 @@ export class InfiniteMacMachine implements Machine {
       let loaded = false;
       let slow = false;
       let over = false;
+      let failed = false;
+      // The probe only decides what a slow boot means; a healthy boot never waits for it or fails because of it.
+      let probeFailed = false;
       const probeAbort = new AbortController();
-      const fail = (error: Error) => {
-        settle();
-        reject(error);
-      };
-      const hardTimer = window.setTimeout(() => fail(new Error(HARD_TIMEOUT_MESSAGE)), hardTimeoutMs);
-      const softTimer = window.setTimeout(() => {
-        slow = true;
-        onProgress(0.4, SLOW_LABEL);
-      }, softTimeoutMs);
-      const onOffline = () => {
-        if (!loaded) fail(new Error(OFFLINE_MESSAGE));
-      };
-      window.addEventListener("offline", onOffline);
       // Stop watching for boot problems; a running machine reports its own errors through onStop.
       const settle = () => {
         over = true;
@@ -154,20 +146,54 @@ export class InfiniteMacMachine implements Machine {
         window.removeEventListener("offline", onOffline);
         probeAbort.abort();
       };
+      const detach = () => {
+        if (this.#onMessage) window.removeEventListener("message", this.#onMessage);
+        this.#onMessage = undefined;
+      };
+      // Once failed the boot is over: late messages from the frame must not move the UI on.
+      const fail = (error: Error) => {
+        failed = true;
+        settle();
+        detach();
+        reject(error);
+      };
+      // Slow with an unreachable site is "down"; slow with a reachable one is just "busy".
+      const judgeSlowBoot = () => {
+        if (loaded || failed) return;
+        if (probeFailed) fail(new Error(UNREACHABLE_MESSAGE));
+        else onProgress(0.4, SLOW_LABEL);
+      };
+      const hardTimer = window.setTimeout(() => fail(new Error(HARD_TIMEOUT_MESSAGE)), hardTimeoutMs);
+      const softTimer = window.setTimeout(() => {
+        slow = true;
+        judgeSlowBoot();
+      }, softTimeoutMs);
+      const onOffline = () => {
+        if (!loaded) fail(new Error(OFFLINE_MESSAGE));
+      };
+      window.addEventListener("offline", onOffline);
+      this.#cleanup = () => {
+        settle();
+        detach();
+      };
       // In parallel with the frame, so a slow probe never delays a working boot.
       probe(INFINITE_MAC_ORIGIN, probeAbort.signal).catch(() => {
-        if (!loaded && !probeAbort.signal.aborted) fail(new Error(UNREACHABLE_MESSAGE));
+        if (probeAbort.signal.aborted) return;
+        probeFailed = true;
+        if (slow) judgeSlowBoot();
       });
       signal?.addEventListener(
         "abort",
         () => {
+          failed = true;
           settle();
+          detach();
           reject(new DOMException("Boot cancelled", "AbortError"));
         },
         { once: true },
       );
       this.#onMessage = (e: MessageEvent) => {
-        if (e.origin !== INFINITE_MAC_ORIGIN || e.source !== iframe.contentWindow) return;
+        if (failed || e.origin !== INFINITE_MAC_ORIGIN || e.source !== iframe.contentWindow) return;
         const msg = parseNotification(e.data);
         if (!msg) return;
         if (msg.type === "emulator_loaded") {
@@ -177,9 +203,8 @@ export class InfiniteMacMachine implements Machine {
           onProgress(1, "Running");
           resolve();
         } else if (msg.type === "emulator_error") {
-          settle();
           if (loaded) onStop?.({ kind: "error", message: msg.error });
-          else reject(new Error(msg.error));
+          else fail(new Error(msg.error));
         } else if (msg.type === "emulator_exited" && loaded) {
           // The guest shut itself down (e.g. Special → Shut Down).
           onStop?.({ kind: "exited" });
@@ -218,8 +243,8 @@ export class InfiniteMacMachine implements Machine {
   }
 
   async destroy() {
-    if (this.#onMessage) window.removeEventListener("message", this.#onMessage);
-    this.#onMessage = undefined;
+    this.#cleanup?.();
+    this.#cleanup = undefined;
     if (this.#iframe) {
       // Navigating away first makes the browser tear the emulator's workers down promptly.
       this.#iframe.src = "about:blank";

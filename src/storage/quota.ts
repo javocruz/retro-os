@@ -30,6 +30,9 @@ export function shortfall(estimate: StorageEstimate | undefined, bytes: number):
   return Math.max(0, bytes + safetyMargin(estimate.quota) - free);
 }
 
+/** Extra bytes a save of `newBytes` needs when it replaces `replacedBytes` already stored under the same name. */
+export const netBytes = (newBytes: number, replacedBytes = 0) => Math.max(0, newBytes - replacedBytes);
+
 export const fitsInQuota = (estimate: StorageEstimate | undefined, bytes: number) =>
   shortfall(estimate, bytes) === 0;
 

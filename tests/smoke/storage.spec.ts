@@ -88,6 +88,9 @@ test("a full browser says so, and the disk image still boots this visit", async 
     navigator.storage.estimate = async () => ({ usage: 1023 * 1024 * 1024, quota: 1024 * 1024 * 1024 });
   });
   await page.goto("/?system=windows-98");
+  // WebKit's ephemeral test sessions refuse every OPFS file, so the app never reaches its space check and
+  // says the browser can't keep images at all. The visit-only boot is the same either way.
+  const canKeep = await browserCanKeepFiles(page);
   await page.getByLabel("Choose disk image…").setInputFiles({
     name: "blank.img",
     mimeType: "application/octet-stream",
@@ -95,14 +98,50 @@ test("a full browser says so, and the disk image still boots this visit", async 
   });
   const ready = page.locator(".byo-ready");
   await expect(ready).toContainText("Using blank.img");
-  await expect(ready).toContainText("Not enough space to keep it");
-  await expect(ready).toContainText("Storage");
+  if (canKeep) {
+    await expect(ready).toContainText("Not enough space to keep it");
+    await expect(ready).toContainText("Storage");
+  } else {
+    await expect(ready).toContainText("This browser can't keep it");
+  }
   await expectNoSeriousA11y(page, "image picker, storage full");
 
   const power = page.getByRole("button", { name: "Power on" });
   await expect(power).toBeEnabled();
   await power.click();
   await expect(page.locator(".machine")).toHaveAttribute("data-status", "running", { timeout: 30_000 });
+  await assertClean();
+});
+
+test("a running PC's disk image can't be deleted from Storage until it is powered off", async ({ page }) => {
+  const { assertClean } = watchProblems(page);
+  await page.goto("/?system=windows-98");
+  test.skip(!(await browserCanKeepFiles(page)), "this browser can't keep files");
+  await page.getByLabel("Choose disk image…").setInputFiles({
+    name: "blank.img",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.alloc(2 * 1024 * 1024),
+  });
+  await expect(page.locator(".byo-ready")).toContainText("Using blank.img");
+  await page.getByRole("button", { name: "Power on" }).click();
+  const machine = page.locator(".machine");
+  await expect(machine).toHaveAttribute("data-status", "running", { timeout: 30_000 });
+
+  await page.getByRole("button", { name: "Storage" }).click();
+  const dialog = page.getByRole("dialog", { name: "Storage" });
+  const del = dialog.getByRole("button", { name: "Delete Windows 98 disk image" });
+  await expect(del).toBeDisabled();
+  await expect(dialog).toContainText("Power off Windows 98 first.");
+  await expectNoSeriousA11y(page, "storage dialog, image in use");
+  // The machine is untouched: it was not rebooted behind the dialog.
+  await expect(machine).toHaveAttribute("data-status", "running");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(machine).toHaveAttribute("data-status", "running");
+
+  await page.getByRole("button", { name: "Power off" }).click();
+  await page.getByRole("button", { name: "Storage" }).click();
+  await expect(del).toBeEnabled();
   await assertClean();
 });
 

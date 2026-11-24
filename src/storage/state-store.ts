@@ -16,6 +16,7 @@ import {
   readMeta,
   removeQuietly,
   safeId,
+  withStorageLock,
   writeFile,
   writeJson,
   type DirectoryLike,
@@ -53,6 +54,9 @@ export function stateFingerprint(
   return [spec.id, `v86@${V86_VERSION}`, `mem:${memoryMb}/${vgaMemoryMb}`, drive, disk].join("|");
 }
 
+/** A state file without metadata younger than this may still be being saved by another tab. */
+export const IN_FLIGHT_MS = 10 * 60_000;
+
 export class StateStore {
   #root: () => Promise<DirectoryLike>;
 
@@ -60,7 +64,11 @@ export class StateStore {
     this.#root = root;
   }
 
-  async save(systemId: string, fingerprint: string, state: ArrayBuffer): Promise<SavedState> {
+  save(systemId: string, fingerprint: string, state: ArrayBuffer): Promise<SavedState> {
+    return withStorageLock(systemId, () => this.#save(systemId, fingerprint, state));
+  }
+
+  async #save(systemId: string, fingerprint: string, state: ArrayBuffer): Promise<SavedState> {
     const dir = await this.#root();
     await assertNotNewer(dir, metaKey(systemId), migrateStateMeta);
     // Write the state first and the metadata last, so a half-written state is never trusted.
@@ -103,13 +111,18 @@ export class StateStore {
     return file.arrayBuffer();
   }
 
-  async #touch(systemId: string, meta: SavedState) {
-    try {
-      const dir = await this.#root();
-      await writeJson(dir, metaKey(systemId), { ...meta, lastUsedAt: new Date().toISOString() });
-    } catch {
-      // not worth surfacing
-    }
+  #touch(systemId: string, meta: SavedState): Promise<void> {
+    return withStorageLock(systemId, async () => {
+      try {
+        const dir = await this.#root();
+        // Another tab may have replaced or deleted this state since we read it; only stamp the one we used.
+        const read = await readMeta(dir, metaKey(systemId), migrateStateMeta);
+        if (read?.kind !== "ok" || read.meta.savedAt !== meta.savedAt) return;
+        await writeJson(dir, metaKey(systemId), { ...read.meta, lastUsedAt: new Date().toISOString() });
+      } catch {
+        // not worth surfacing
+      }
+    });
   }
 
   /** Every saved state in the folder, orphaned ones included. */
@@ -132,9 +145,14 @@ export class StateStore {
     const own = items.find((i) => i.systemId === systemId)?.size ?? 0;
     const needed = shortfall(estimate, Math.max(0, bytes - own));
     if (needed === 0) return { ok: true, evicted: [] };
-    // Orphaned or unreadable states are junk and go first; newer-format ones are not ours to delete.
+    // Orphaned or unreadable states are junk and go first; newer-format ones are not ours to delete. A state with
+    // no metadata that was written moments ago is another tab's save in progress (the metadata is written last),
+    // so it is left alone.
+    const now = Date.now();
     const candidates = items.flatMap((i) =>
-      i.newer ? [] : [{ systemId: i.systemId, size: i.size, lastUsedAt: i.meta?.lastUsedAt ?? "" }],
+      i.newer || (!i.meta && now - i.modifiedAt < IN_FLIGHT_MS)
+        ? []
+        : [{ systemId: i.systemId, size: i.size, lastUsedAt: i.meta?.lastUsedAt ?? "" }],
     );
     const { evict, enough } = chooseEvictions(candidates, systemId, needed);
     if (!enough) return { ok: false, evicted: [] };
@@ -142,8 +160,10 @@ export class StateStore {
     return { ok: true, evicted: evict };
   }
 
-  async remove(systemId: string): Promise<void> {
-    await removeQuietly(await this.#root(), stateKey(systemId), metaKey(systemId));
+  remove(systemId: string): Promise<void> {
+    return withStorageLock(systemId, async () => {
+      await removeQuietly(await this.#root(), stateKey(systemId), metaKey(systemId));
+    });
   }
 }
 

@@ -97,18 +97,24 @@ export function inspectDisk(
     return result({ level: "blocked", message: convertMessage(format, file.name) });
   }
 
-  // A .iso that has no CD001 marker was cut short or isn't a CD image at all; booting it as a disk would hang.
+  // A .iso without the CD001 marker isn't an ISO 9660 image (UDF-only and HFS discs, or the wrong file); booting
+  // it as a disk would hang.
   if (format === "raw" && file.size > 0 && /\.iso$/i.test(file.name)) {
     return result({
       level: "blocked",
       message:
-        "This file is named .iso but isn't a CD image (no ISO 9660 marker). It may be damaged or incomplete.",
+        "This file is named .iso but isn't an ISO 9660 CD image. Discs that are UDF-only or Mac HFS-only aren't supported; pick an ISO 9660 image, or a hard disk image instead.",
     });
   }
   const sizeCheck = checkImage(file, format);
   if (!sizeCheck.ok) return result({ level: "blocked", message: sizeCheck.reason });
 
-  if (format === "iso") return result({ level: "ok" }, "cdrom");
+  if (format === "iso") {
+    return result(
+      sizeCheck.warning ? { level: "warning", message: sizeCheck.warning } : { level: "ok" },
+      "cdrom",
+    );
+  }
   // A fixed VHD is the raw disk followed by one 512-byte footer. v86 reads sectors from the start of the file, so
   // the guest sees the disk exactly as written plus one extra trailing sector it never touches.
   return hasBootSignature(head)
