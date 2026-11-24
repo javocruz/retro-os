@@ -55,16 +55,18 @@ Size key: **S** under half a day, **M** one to two days, **L** three or more.
 Groundwork the later milestones rely on.
 
 - **8.1 Branch workflow:** feature branches, PRs, `reviewer` subagent before merge, CI required to merge. (S)
-- **8.2 Boot timeline instrumentation:** `performance.mark` for click, assets ready, emulator started, first
-  frame and desktop reached (v86: VGA text or graphics mode; embed: first non-uniform frame via
-  `screen_update_messages`). A `?debug=perf` overlay shows the timeline. (M)
+- **8.2 Boot timeline instrumentation:** `performance.mark` for power-on (the click itself), code-loaded,
+  assets-loaded, running and desktop, where desktop is a per-system signal (FreeDOS's `A:\>` prompt, KolibriOS
+  switching to graphics). A `?debug=perf` overlay shows the timeline. **Built:** PCs report all five phases;
+  Infinite Mac reports code-loaded and running only, because the embed can't say "desktop" without streaming
+  every frame to us; Windows has no reliable desktop signal yet. (M)
 - **8.3 Capability report:** detect cross-origin isolation, SharedArrayBuffer, a working OPFS (a real write),
   AudioWorklet, pointer lock and WASM SIMD in one module; show it in About; the UI adapts (e.g. "this browser will
   run slowly"). (S)
 - **8.4 Error boundaries:** a crash in a machine or panel shows a recoverable message and leaves the launcher
   usable. (S)
-- **Done when:** the perf overlay shows every boot phase, About lists capabilities, and an injected render error
-  is recovered in an e2e test.
+- **Done when:** a PC boot records every phase in order from the click, About lists capabilities, the blocked
+  and slow paths are tested, and injected crashes in the machine and the panel are recovered in e2e tests.
 
 ## M9 Speed (M-L), the biggest wins first
 

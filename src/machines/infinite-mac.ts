@@ -63,7 +63,7 @@ export class InfiniteMacMachine implements Machine {
     this.#engine = spec.engine;
   }
 
-  boot({ container, viewport, onProgress, onStop, signal }: BootOptions): Promise<void> {
+  boot({ container, viewport, onProgress, onPhase, onStop, signal }: BootOptions): Promise<void> {
     const { width, height } = this.#engine.screen;
     const scale = integerScale(this.#engine.screen, viewport ?? { width, height });
     const iframe = document.createElement("iframe");
@@ -99,6 +99,7 @@ export class InfiniteMacMachine implements Machine {
         if (msg.type === "emulator_loaded") {
           loaded = true;
           done();
+          onPhase?.("running");
           onProgress(1, "Running");
           resolve();
         } else if (msg.type === "emulator_error") {
@@ -111,7 +112,14 @@ export class InfiniteMacMachine implements Machine {
         }
       };
       window.addEventListener("message", this.#onMessage);
-      iframe.addEventListener("load", () => onProgress(0.4, "Loading emulator and disks"), { once: true });
+      iframe.addEventListener(
+        "load",
+        () => {
+          onPhase?.("code-loaded");
+          onProgress(0.4, "Loading emulator and disks");
+        },
+        { once: true },
+      );
       container.replaceChildren(iframe);
     });
   }

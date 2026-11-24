@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Machine, SystemSpec } from "../machines/types";
+import { debugFlag } from "./debug";
 import { MachineView } from "./MachineView";
 import { TryList } from "./SystemPanel";
 
@@ -32,6 +33,7 @@ export function Stage({
   spec,
   userImage,
   initialState,
+  startedAt,
   onSaveState,
   switching,
   onPrev,
@@ -42,22 +44,38 @@ export function Stage({
   userImage?: File;
   /** Resume from this state on the first boot; Restart always cold-boots. */
   initialState?: ArrayBuffer;
+  /** When the visitor clicked Power on (performance.now()), for the boot timeline. */
+  startedAt?: number;
   /** Called with the machine's state before it is switched off, when it can save one. */
   onSaveState?(state: ArrayBuffer): Promise<void>;
   switching: boolean;
-  onPrev(): void;
-  onNext(): void;
+  /** `clickedAt`: when the visitor clicked (performance.now()), so the next boot's timeline includes the save. */
+  onPrev(clickedAt: number): void;
+  onNext(clickedAt: number): void;
   onPowerOff(): void;
 }) {
+  // Test hook for the error boundary (roadmap 8.4); simulates a crash, changes nothing else.
+  if (debugFlag("crash-stage")) throw new Error("Simulated crash (debug=crash-stage)");
   const stageRef = useRef<HTMLDivElement>(null);
   const machineRef = useRef<Machine | undefined>(undefined);
-  const [bootNonce, setBootNonce] = useState(0);
+  // Restarts belong to one visit to one system. The stage stays mounted across era switches (so full screen
+  // survives), so the restart is forgotten whenever the running system changes, including on a return trip.
+  // This is React's "adjust state when a prop changes" pattern: compare during render, not in an effect.
+  const [restart, setRestart] = useState<{ id: string; count: number; at: number } | undefined>();
+  const [runningId, setRunningId] = useState(spec.id);
+  if (runningId !== spec.id) {
+    setRunningId(spec.id);
+    setRestart(undefined);
+  }
+  const restarted = restart?.id === spec.id ? restart : undefined;
+  const bootNonce = restarted?.count ?? 0;
   const [saving, setSaving] = useState(false);
   // After a Restart the saved state is ignored: Restart means a real cold boot.
   const state = bootNonce === 0 ? initialState : undefined;
 
   /** Save the machine (if it can) before leaving it, then run `leave`. Never blocks leaving for long. */
-  const leave = async (then: () => void) => {
+  const leave = async (then: (clickedAt: number) => void) => {
+    const clickedAt = performance.now();
     const machine = machineRef.current;
     if (saving) return;
     if (machine?.saveState && machine.capabilities.saveState && onSaveState) {
@@ -71,7 +89,7 @@ export function Stage({
         setSaving(false);
       }
     }
-    then();
+    then(clickedAt);
   };
   const [captured, setCaptured] = useState(false);
 
@@ -143,7 +161,12 @@ export function Stage({
             Release
           </button>
         )}
-        <button type="button" onClick={() => setBootNonce((n) => n + 1)}>
+        <button
+          type="button"
+          onClick={() =>
+            setRestart({ id: spec.id, count: (restarted?.count ?? 0) + 1, at: performance.now() })
+          }
+        >
           Restart
         </button>
         <button type="button" onClick={fullscreen}>
@@ -159,6 +182,7 @@ export function Stage({
           spec={spec}
           userImage={userImage}
           state={state}
+          startedAt={restarted ? restarted.at : startedAt}
           onMachine={(m) => {
             machineRef.current = m;
             if (!m) setCaptured(false);

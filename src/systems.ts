@@ -140,6 +140,7 @@ export const SYSTEMS: readonly SystemSpec[] = [
       drive: "fda",
       image: { url: "/free-images/freedos722.img", size: 737280 },
       acpi: false,
+      desktopWhen: { text: "A:\\>" },
     },
     distribution: "hosted-free",
     tryThis: [
@@ -210,6 +211,7 @@ export const SYSTEMS: readonly SystemSpec[] = [
       drive: "fda",
       image: { url: "/free-images/kolibri.img", size: 1474560 },
       acpi: false,
+      desktopWhen: { graphics: true },
     },
     distribution: "hosted-free",
     tryThis: [

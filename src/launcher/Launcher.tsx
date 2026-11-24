@@ -3,7 +3,9 @@ import { SYSTEMS_BY_ID } from "../systems";
 import { ImageStore } from "../storage/image-store";
 import { opfsUsable } from "../storage/opfs";
 import { StateStore, stateFingerprint, type SavedState } from "../storage/state-store";
+import { capabilityRows, detectCapabilities, verdict } from "../platform/capabilities";
 import { AboutContent, Dialog, LegalContent } from "./Dialogs";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { playCrt, setSoundEnabled, soundEnabled } from "./sound";
 import { Stage } from "./Stage";
 import { SystemPanel, type ByoState } from "./SystemPanel";
@@ -22,6 +24,8 @@ export function Launcher() {
   const [byo, setByo] = useState<Record<string, ByoState>>({});
   const [dialog, setDialog] = useState<"about" | "legal" | undefined>();
   const [sound, setSound] = useState(() => soundEnabled());
+  const [capabilities] = useState(() => detectCapabilities());
+  const health = verdict(capabilities);
   // Browser storage for visitors' disks and saved machines: probed once (undefined while probing, null
   // when this browser can't keep files, e.g. private browsing).
   const [stores, setStores] = useState<{ images: ImageStore; states: StateStore } | null | undefined>();
@@ -38,6 +42,7 @@ export function Launcher() {
   const states = stores?.states;
   /** Saved states by system: a SavedState, null when there is none, missing while unknown. */
   const [saved, setSaved] = useState<Record<string, SavedState | null>>({});
+  const [bootStartedAt, setBootStartedAt] = useState<number | undefined>();
   const [bootState, setBootState] = useState<{ id: string; state: ArrayBuffer } | undefined>();
   const switchTimer = useRef<number | undefined>(undefined);
 
@@ -48,6 +53,8 @@ export function Launcher() {
   useEffect(() => {
     const url = new URL(window.location.href);
     url.searchParams.set("system", selectedId);
+    // Debug switches were read at startup; keep them out of links a visitor might copy and share.
+    url.searchParams.delete("debug");
     window.history.replaceState(null, "", url);
   }, [selectedId]);
 
@@ -140,8 +147,11 @@ export function Launcher() {
     }, CRT_OFF_MS);
   };
 
-  const powerOn = async (id: string) => {
+  const powerOn = async (id: string, clickedAt = performance.now()) => {
+    // The boot timeline counts from the click (passed in when an era switch first saved the old machine),
+    // so saving, the CRT animation and state loading are all included.
     setSelectedId(id);
+    if (health.level === "blocked") return;
     if (!canBoot(id)) {
       // Bring-your-own system without an image: show its panel so the visitor can pick one.
       afterSwitchOff(() => setPoweredId(undefined));
@@ -155,13 +165,14 @@ export function Launcher() {
     afterSwitchOff(() => {
       playCrt("on");
       setBootState(state ? { id, state } : undefined);
+      setBootStartedAt(clickedAt);
       setPoweredId(id);
     });
   };
 
-  const step = (dir: -1 | 1) => {
+  const step = (dir: -1 | 1, clickedAt: number) => {
     if (!poweredId) return;
-    void powerOn(neighbour(poweredId, dir).id);
+    void powerOn(neighbour(poweredId, dir).id, clickedAt);
   };
 
   const pickImage = async (file: File) => {
@@ -224,28 +235,44 @@ export function Launcher() {
 
       <main className="main">
         {powered ? (
-          <Stage
-            spec={powered}
-            userImage={userImageFor(powered.id)}
-            initialState={bootState?.id === powered.id ? bootState.state : undefined}
-            onSaveState={fingerprintFor(powered.id) ? (st) => saveState(powered.id, st) : undefined}
-            switching={switching}
-            onPrev={() => step(-1)}
-            onNext={() => step(1)}
-            onPowerOff={() => afterSwitchOff(() => setPoweredId(undefined))}
-          />
+          <ErrorBoundary
+            resetKey={powered.id}
+            label={powered.name}
+            action="Back to the launcher"
+            onReset={() => setPoweredId(undefined)}
+          >
+            <Stage
+              spec={powered}
+              userImage={userImageFor(powered.id)}
+              initialState={bootState?.id === powered.id ? bootState.state : undefined}
+              startedAt={bootStartedAt}
+              onSaveState={fingerprintFor(powered.id) ? (st) => saveState(powered.id, st) : undefined}
+              switching={switching}
+              onPrev={(at) => step(-1, at)}
+              onNext={(at) => step(1, at)}
+              onPowerOff={() => afterSwitchOff(() => setPoweredId(undefined))}
+            />
+          </ErrorBoundary>
         ) : (
           <div className="monitor" data-switching={switching || undefined}>
-            <SystemPanel
-              key={selected.id}
-              spec={selected}
-              byo={byoStateFor(selected.id)}
-              saved={saved[selected.id] ?? undefined}
-              onStartFresh={() => void startFresh(selected.id)}
-              onPowerOn={() => void powerOn(selected.id)}
-              onPickImage={(f) => void pickImage(f)}
-              onForgetImage={() => void forgetImage()}
-            />
+            <ErrorBoundary
+              resetKey={selected.id}
+              label="this panel"
+              action="Try again"
+              onReset={() => undefined}
+            >
+              <SystemPanel
+                key={selected.id}
+                spec={selected}
+                notice={health.level === "ok" ? undefined : health}
+                byo={byoStateFor(selected.id)}
+                saved={saved[selected.id] ?? undefined}
+                onStartFresh={() => void startFresh(selected.id)}
+                onPowerOn={() => void powerOn(selected.id)}
+                onPickImage={(f) => void pickImage(f)}
+                onForgetImage={() => void forgetImage()}
+              />
+            </ErrorBoundary>
           </div>
         )}
       </main>
@@ -258,7 +285,12 @@ export function Launcher() {
       />
 
       <Dialog open={dialog === "about"} title="About" onClose={() => setDialog(undefined)}>
-        <AboutContent />
+        <AboutContent
+          capabilities={capabilityRows({
+            ...capabilities,
+            storage: stores === undefined ? undefined : stores !== null,
+          })}
+        />
       </Dialog>
       <Dialog open={dialog === "legal"} title="Legal" onClose={() => setDialog(undefined)}>
         <LegalContent />

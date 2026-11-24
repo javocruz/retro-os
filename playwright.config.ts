@@ -28,7 +28,8 @@ export default defineConfig({
     ? undefined
     : {
         // Edit for your stack: Vite `pnpm build && pnpm preview --port`, Next `pnpm build && pnpm start -p`.
-        command: `pnpm build && pnpm preview --port ${PORT}`,
+        // VITE_TEST_HOOKS=1 enables the crash switches the error-boundary tests use (src/launcher/debug.ts).
+        command: `VITE_TEST_HOOKS=1 pnpm build && pnpm preview --port ${PORT}`,
         url: BASE_URL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

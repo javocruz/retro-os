@@ -36,7 +36,11 @@ export function Dialog({
   );
 }
 
-export function AboutContent() {
+export function AboutContent({
+  capabilities,
+}: {
+  capabilities: { label: string; ok: boolean | undefined }[];
+}) {
   return (
     <>
       <p>
@@ -68,6 +72,15 @@ export function AboutContent() {
           </a>{" "}
           are free software (GPL-2.0); their source is on their sites.
         </li>
+      </ul>
+      <h3>This browser</h3>
+      <ul className="capabilities">
+        {capabilities.map((c) => (
+          <li key={c.label}>
+            <span aria-hidden="true">{c.ok === undefined ? "…" : c.ok ? "✓" : "✗"}</span> {c.label}
+            <span className="visually-hidden">: {c.ok === undefined ? "checking" : c.ok ? "yes" : "no"}</span>
+          </li>
+        ))}
       </ul>
       <h3>Keyboard</h3>
       <ul>
