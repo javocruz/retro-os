@@ -52,6 +52,9 @@ export function memoryDir() {
         },
       };
     },
+    async *keys() {
+      yield* [...files.keys()];
+    },
     async removeEntry(name: string) {
       if (!files.delete(name)) throw new DOMException("missing", "NotFoundError");
     },

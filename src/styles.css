@@ -798,3 +798,57 @@ input:focus-visible + .file-button,
   font-family: var(--mono);
   font-size: 0.85rem;
 }
+
+/* Storage dialog */
+.storage-total,
+.storage-none {
+  margin: 0.6rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.storage-message {
+  margin: 0.6rem 0 0;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+}
+.dialog-body .storage-list {
+  list-style: none;
+  padding: 0;
+}
+.storage-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.8rem;
+  margin: 0;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.storage-row-main {
+  flex: 1 1 11rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.storage-row-meta {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.storage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.storage-button {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+}
+.storage-danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}

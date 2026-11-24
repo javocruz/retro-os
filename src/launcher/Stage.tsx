@@ -34,6 +34,7 @@ export function Stage({
   userImage,
   initialState,
   startedAt,
+  notice,
   onSaveState,
   switching,
   onPrev,
@@ -46,6 +47,8 @@ export function Stage({
   initialState?: ArrayBuffer;
   /** When the visitor clicked Power on (performance.now()), for the boot timeline. */
   startedAt?: number;
+  /** A message that replaces the usual hint for a moment, e.g. when saving failed. */
+  notice?: string;
   /** Called with the machine's state before it is switched off, when it can save one. */
   onSaveState?(state: ArrayBuffer): Promise<void>;
   switching: boolean;
@@ -152,9 +155,11 @@ export function Stage({
         <span className="stage-hint" aria-live="polite">
           {saving
             ? "Saving where you left off…"
-            : captured
-              ? "Hold Esc to release keyboard and mouse"
-              : "Click the screen to use it"}
+            : notice
+              ? notice
+              : captured
+                ? "Hold Esc to release keyboard and mouse"
+                : "Click the screen to use it"}
         </span>
         {captured && (
           <button type="button" onClick={() => capture(false)}>

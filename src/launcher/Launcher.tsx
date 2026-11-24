@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SYSTEMS_BY_ID } from "../systems";
 import { ImageStore } from "../storage/image-store";
-import { opfsUsable } from "../storage/opfs";
+import { opfsUsable, requestPersistence } from "../storage/opfs";
+import { formatBytes, freeBytes, getEstimate, shortfall } from "../storage/quota";
 import { StateStore, stateFingerprint, type SavedState } from "../storage/state-store";
 import { capabilityRows, detectCapabilities, verdict } from "../platform/capabilities";
 import { AboutContent, Dialog, LegalContent } from "./Dialogs";
@@ -9,9 +10,14 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { playCrt, setSoundEnabled, soundEnabled } from "./sound";
 import { LINGER_MS, prefetchFor } from "./prefetch";
 import { Stage } from "./Stage";
+import { StorageContent } from "./StorageContent";
 import { SystemPanel, type ByoState } from "./SystemPanel";
 import { Timeline } from "./Timeline";
 import { neighbour, systemFromSearch } from "./timeline-layout";
+
+const STORAGE_FULL = "Couldn't save where you left off: browser storage is full.";
+/** How long the "couldn't save" message stays up. */
+const SAVE_NOTICE_MS = 6000;
 
 /** Length of the CRT switch-off animation; must match `--crt-off` in styles.css. */
 const CRT_OFF_MS = 420;
@@ -23,7 +29,7 @@ export function Launcher() {
   const [poweredId, setPoweredId] = useState<string | undefined>();
   const [switching, setSwitching] = useState(false);
   const [byo, setByo] = useState<Record<string, ByoState>>({});
-  const [dialog, setDialog] = useState<"about" | "legal" | undefined>();
+  const [dialog, setDialog] = useState<"about" | "legal" | "storage" | undefined>();
   const [sound, setSound] = useState(() => soundEnabled());
   const [capabilities] = useState(() => detectCapabilities());
   const health = verdict(capabilities);
@@ -46,6 +52,13 @@ export function Launcher() {
   const [bootStartedAt, setBootStartedAt] = useState<number | undefined>();
   const [bootState, setBootState] = useState<{ id: string; state: ArrayBuffer } | undefined>();
   const switchTimer = useRef<number | undefined>(undefined);
+  const [saveNotice, setSaveNotice] = useState<string | undefined>();
+  const noticeTimer = useRef<number | undefined>(undefined);
+  const showSaveNotice = (text: string) => {
+    setSaveNotice(text);
+    window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setSaveNotice(undefined), SAVE_NOTICE_MS);
+  };
 
   const selected = SYSTEMS_BY_ID.get(selectedId)!;
   const powered = poweredId ? SYSTEMS_BY_ID.get(poweredId) : undefined;
@@ -97,7 +110,13 @@ export function Launcher() {
       ? { kind: "loading" }
       : { kind: "none" });
 
-  useEffect(() => () => window.clearTimeout(switchTimer.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(switchTimer.current);
+      window.clearTimeout(noticeTimer.current);
+    },
+    [],
+  );
 
   /** What a saved state for `id` must match; undefined when this system can't resume. */
   const fingerprintFor = (id: string): string | undefined => {
@@ -123,8 +142,24 @@ export function Launcher() {
   const saveState = async (id: string, state: ArrayBuffer) => {
     const fp = fingerprintFor(id);
     if (!states || !fp) return;
-    const meta = await states.save(id, fp, state);
-    setSaved((m) => ({ ...m, [id]: meta }));
+    // Leaving a machine must never fail or stall because of storage, so every problem ends in a message.
+    try {
+      const room = await states.makeRoom(id, state.byteLength, await getEstimate());
+      for (const evicted of room.evicted) setSaved((m) => ({ ...m, [evicted]: null }));
+      if (!room.ok) {
+        showSaveNotice(STORAGE_FULL);
+        return;
+      }
+      const meta = await states.save(id, fp, state);
+      setSaved((m) => ({ ...m, [id]: meta }));
+    } catch (err) {
+      console.warn("Could not save the machine's state", err);
+      showSaveNotice(
+        err instanceof DOMException && err.name === "QuotaExceededError"
+          ? STORAGE_FULL
+          : "Couldn't save where you left off.",
+      );
+    }
   };
 
   const startFresh = async (id: string) => {
@@ -167,6 +202,9 @@ export function Launcher() {
       afterSwitchOff(() => setPoweredId(undefined));
       return;
     }
+    // Booting counts as using the image, which keeps storage cleanup ordered by real use.
+    const own = byo[id];
+    if (own?.kind === "ready" && own.persisted) void store?.touch(id);
     const fp = fingerprintFor(id);
     // `saved[id]` is only looked up for the selected system; when arriving with ← / → it may still be
     // unknown (undefined), so try loading unless we know there is nothing (null).
@@ -191,9 +229,17 @@ export function Launcher() {
       setByo((b) => ({ ...b, [id]: { kind: "ready", file, persisted: false } }));
       return;
     }
+    const estimate = await getEstimate();
+    if (shortfall(estimate, file.size) > 0) {
+      // Don't start a copy that can't finish: boot from the file in memory this visit instead.
+      const note = `Not enough space to keep it: it needs ${formatBytes(file.size)} and this browser has ${formatBytes(freeBytes(estimate) ?? 0)} free. Free some space under Storage, or pick it again next visit.`;
+      setByo((b) => ({ ...b, [id]: { kind: "ready", file, persisted: false, note } }));
+      return;
+    }
     setByo((b) => ({ ...b, [id]: { kind: "saving", name: file.name } }));
     try {
       const meta = await store.save(id, file);
+      requestPersistence();
       const saved = await store.get(id);
       setByo((b) => ({ ...b, [id]: { kind: "ready", file: saved?.file ?? file, meta, persisted: true } }));
     } catch (err) {
@@ -209,6 +255,12 @@ export function Launcher() {
     // A saved state belongs to the disk it was taken from.
     await startFresh(id);
     setByo((b) => ({ ...b, [id]: { kind: "none" } }));
+  };
+
+  /** A delete in the Storage dialog: drop the in-memory copy so the panel doesn't offer what is gone. */
+  const storageDeleted = (kind: "image" | "state", id: string) => {
+    if (kind === "image") setByo((b) => ({ ...b, [id]: { kind: "none" } }));
+    setSaved((m) => ({ ...m, [id]: null }));
   };
 
   return (
@@ -229,6 +281,9 @@ export function Launcher() {
             }}
           >
             Sound {sound ? "on" : "off"}
+          </button>
+          <button type="button" className="link-button" onClick={() => setDialog("storage")}>
+            Storage
           </button>
           <button type="button" className="link-button" onClick={() => setDialog("about")}>
             About
@@ -256,6 +311,7 @@ export function Launcher() {
               userImage={userImageFor(powered.id)}
               initialState={bootState?.id === powered.id ? bootState.state : undefined}
               startedAt={bootStartedAt}
+              notice={saveNotice}
               onSaveState={fingerprintFor(powered.id) ? (st) => saveState(powered.id, st) : undefined}
               switching={switching}
               onPrev={(at) => step(-1, at)}
@@ -277,6 +333,7 @@ export function Launcher() {
                 notice={health.level === "ok" ? undefined : health}
                 byo={byoStateFor(selected.id)}
                 saved={saved[selected.id] ?? undefined}
+                saveNotice={saveNotice}
                 onStartFresh={() => void startFresh(selected.id)}
                 onPowerOn={() => void powerOn(selected.id)}
                 onPickImage={(f) => void pickImage(f)}
@@ -301,6 +358,9 @@ export function Launcher() {
             storage: stores === undefined ? undefined : stores !== null,
           })}
         />
+      </Dialog>
+      <Dialog open={dialog === "storage"} title="Storage" onClose={() => setDialog(undefined)}>
+        <StorageContent open={dialog === "storage"} stores={stores} onDeleted={storageDeleted} />
       </Dialog>
       <Dialog open={dialog === "legal"} title="Legal" onClose={() => setDialog(undefined)}>
         <LegalContent />

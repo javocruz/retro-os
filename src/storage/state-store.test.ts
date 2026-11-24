@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { V86_VERSION } from "../machines/v86";
 import { SYSTEMS_BY_ID } from "../systems";
 import { memoryDir } from "./memory-dir.test-helper";
+import { NewerFormatError } from "./opfs";
 import { StateStore, stateFingerprint } from "./state-store";
 
 const freedos = SYSTEMS_BY_ID.get("freedos")!;
@@ -69,5 +70,128 @@ describe("StateStore", () => {
     await store.save("freedos", "fp", new ArrayBuffer(4));
     await store.remove("freedos");
     expect(files.size).toBe(0);
+  });
+
+  it("upgrades v0 metadata and writes it back", async () => {
+    const { dir, files } = memoryDir();
+    const store = new StateStore(async () => dir);
+    const fp = stateFingerprint(freedos);
+    await store.save("freedos", fp, new ArrayBuffer(4));
+    const v0 = { systemId: "freedos", fingerprint: fp, size: 4, savedAt: "2026-11-02T10:00:00.000Z" };
+    files.set("freedos.json", new TextEncoder().encode(JSON.stringify(v0)));
+
+    expect(await store.peek("freedos", fp)).toMatchObject({ v: 1, lastUsedAt: v0.savedAt });
+    expect(JSON.parse(new TextDecoder().decode(files.get("freedos.json")))).toMatchObject({ v: 1 });
+  });
+
+  it("does not delete or overwrite a state written by a newer version", async () => {
+    const { dir, files } = memoryDir();
+    const store = new StateStore(async () => dir);
+    const fp = stateFingerprint(freedos);
+    await store.save("freedos", fp, new ArrayBuffer(4));
+    const future = new TextEncoder().encode(JSON.stringify({ v: 5, fingerprint: "other" }));
+    files.set("freedos.json", future);
+
+    expect(await store.peek("freedos", fp)).toBeUndefined();
+    expect(await store.load("freedos", fp)).toBeUndefined();
+    await expect(store.save("freedos", fp, new ArrayBuffer(8))).rejects.toBeInstanceOf(NewerFormatError);
+    expect(files.get("freedos.json")).toEqual(future);
+    expect(files.has("freedos.state")).toBe(true);
+  });
+
+  it("treats garbage metadata as no saved state", async () => {
+    const { dir, files } = memoryDir();
+    const store = new StateStore(async () => dir);
+    const fp = stateFingerprint(freedos);
+    await store.save("freedos", fp, new ArrayBuffer(4));
+    files.set("freedos.json", new TextEncoder().encode("garbage"));
+    expect(await store.peek("freedos", fp)).toBeUndefined();
+    expect(await store.load("freedos", fp)).toBeUndefined();
+  });
+
+  it("loading a state for boot updates lastUsedAt", async () => {
+    const { dir } = memoryDir();
+    const store = new StateStore(async () => dir);
+    const fp = stateFingerprint(freedos);
+    const saved = await store.save("freedos", fp, new ArrayBuffer(4));
+    await new Promise((r) => setTimeout(r, 5));
+    await store.load("freedos", fp);
+    const after = await store.peek("freedos", fp);
+    expect(after?.savedAt).toBe(saved.savedAt);
+    expect(Date.parse(after!.lastUsedAt)).toBeGreaterThan(Date.parse(saved.lastUsedAt));
+  });
+
+  it("lists states, orphans included", async () => {
+    const { dir, files } = memoryDir();
+    const store = new StateStore(async () => dir);
+    await store.save("freedos", "fp", new ArrayBuffer(4));
+    files.set("kolibrios.state", new Uint8Array(9));
+    expect((await store.list()).map((i) => [i.systemId, i.size, i.meta?.systemId])).toEqual([
+      ["freedos", 4, "freedos"],
+      ["kolibrios", 9, undefined],
+    ]);
+  });
+});
+
+describe("StateStore.makeRoom", () => {
+  const MB = 1024 * 1024;
+  /** Free space exactly `free` bytes on a 500 MB quota (so the margin is 50 MB). */
+  const withFree = (free: number) => ({ usage: 500 * MB - free, quota: 500 * MB });
+
+  async function seeded() {
+    const { dir, files } = memoryDir();
+    const store = new StateStore(async () => dir);
+    for (const [id, size] of [
+      ["freedos", 10],
+      ["kolibrios", 20],
+      ["windows-98", 30],
+    ] as const) {
+      await store.save(id, "fp", new ArrayBuffer(size));
+    }
+    const stamp = (id: string, iso: string) => {
+      const meta = JSON.parse(new TextDecoder().decode(files.get(`${id}.json`))) as object;
+      files.set(`${id}.json`, new TextEncoder().encode(JSON.stringify({ ...meta, lastUsedAt: iso })));
+    };
+    stamp("kolibrios", "2026-11-01T00:00:00Z");
+    stamp("windows-98", "2026-11-02T00:00:00Z");
+    stamp("freedos", "2026-11-03T00:00:00Z");
+    return { store, files };
+  }
+
+  it("does nothing when the state fits or the browser gives no estimate", async () => {
+    const { store } = await seeded();
+    expect(await store.makeRoom("windows-95", 40, withFree(100 * MB))).toEqual({ ok: true, evicted: [] });
+    expect(await store.makeRoom("windows-95", 40, undefined)).toEqual({ ok: true, evicted: [] });
+  });
+
+  it("evicts other systems' states, least recently used first, until it fits", async () => {
+    const { store, files } = await seeded();
+    // 40 bytes plus the 50 MB margin, with 25 bytes too little room.
+    const result = await store.makeRoom("windows-95", 40, withFree(50 * MB + 15));
+    expect(result).toEqual({ ok: true, evicted: ["kolibrios", "windows-98"] });
+    expect([...files.keys()].sort()).toEqual(["freedos.json", "freedos.state"]);
+  });
+
+  it("deletes nothing when even every other state would not be enough", async () => {
+    const { store, files } = await seeded();
+    const before = files.size;
+    expect(await store.makeRoom("windows-95", 40, withFree(0))).toEqual({ ok: false, evicted: [] });
+    expect(files.size).toBe(before);
+  });
+
+  it("counts the bytes its own old state frees, and never evicts it", async () => {
+    const { store, files } = await seeded();
+    expect(await store.makeRoom("freedos", 10, withFree(50 * MB))).toEqual({ ok: true, evicted: [] });
+    // Needs 5 more bytes than are free: the oldest other state goes, freedos stays.
+    const result = await store.makeRoom("freedos", 15, withFree(50 * MB - 1));
+    expect(result.evicted).toEqual(["kolibrios"]);
+    expect(files.has("freedos.state")).toBe(true);
+  });
+
+  it("evicts orphaned states before anything else", async () => {
+    const { store, files } = await seeded();
+    files.set("junk.state", new Uint8Array(50));
+    const result = await store.makeRoom("windows-95", 40, withFree(50 * MB + 15));
+    expect(result.evicted).toEqual(["junk"]);
   });
 });

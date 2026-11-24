@@ -9,7 +9,7 @@ export type ByoState =
   | { kind: "none" }
   | { kind: "loading" }
   | { kind: "saving"; name: string }
-  | { kind: "ready"; file: File; meta?: StoredImage; persisted: boolean }
+  | { kind: "ready"; file: File; meta?: StoredImage; persisted: boolean; note?: string }
   | { kind: "error"; message: string };
 
 const MB = 1024 * 1024;
@@ -20,6 +20,7 @@ export function SystemPanel({
   byo,
   saved,
   notice,
+  saveNotice,
   onStartFresh,
   onPowerOn,
   onPickImage,
@@ -31,6 +32,8 @@ export function SystemPanel({
   saved?: SavedState;
   /** Browser problem: "slow" warns, "blocked" also disables Power on. */
   notice?: { level: "slow" | "blocked"; message: string };
+  /** Why leaving the last machine didn't save; shown for a few seconds. */
+  saveNotice?: string;
   onStartFresh(): void;
   onPowerOn(): void;
   onPickImage(file: File): void;
@@ -57,6 +60,11 @@ export function SystemPanel({
       {notice && (
         <p className="panel-notice" role="status" data-level={notice.level}>
           {notice.message}
+        </p>
+      )}
+      {saveNotice && (
+        <p className="panel-notice" role="status" data-level="slow">
+          {saveNotice}
         </p>
       )}
       <TryList spec={spec} />
@@ -140,7 +148,9 @@ function ImagePicker({
           Using <strong>{byo.meta?.name ?? byo.file.name}</strong> ({Math.round(byo.file.size / MB)} MB)
           {byo.persisted
             ? ", kept in this browser only."
-            : ". This browser can't keep it, so you'll pick it again next visit."}
+            : byo.note
+              ? `. ${byo.note}`
+              : ". This browser can't keep it, so you'll pick it again next visit."}
         </p>
         <button type="button" className="link-button" onClick={onForget}>
           Forget this image

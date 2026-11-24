@@ -7,18 +7,37 @@
 import type { SystemSpec } from "../machines/types";
 import { V86_VERSION } from "../machines/v86";
 import type { StoredImage } from "./image-store";
+import { isNumber, isString, migrateMeta, type MigrationStep } from "./migrate";
 import {
+  assertNotNewer,
+  listItems,
   opfsDir,
   readFile,
-  readJson,
+  readMeta,
   removeQuietly,
   safeId,
   writeFile,
   writeJson,
   type DirectoryLike,
+  type StoredItem,
 } from "./opfs";
+import { chooseEvictions, shortfall, type StorageEstimate } from "./quota";
 
-export type SavedState = { systemId: string; fingerprint: string; size: number; savedAt: string };
+export type SavedState = {
+  /** Schema version of this file; see STATE_STEPS. */
+  v: 1;
+  systemId: string;
+  fingerprint: string;
+  size: number;
+  savedAt: string;
+  /** Last time this state resumed a machine; storage cleanup evicts the least recently used first. */
+  lastUsedAt: string;
+};
+
+/** Step `i` upgrades version `i` to `i + 1`; append one to introduce a new version. */
+const STATE_STEPS: readonly MigrationStep[] = [(m) => ({ ...m, lastUsedAt: m.savedAt })];
+
+export const migrateStateMeta = (raw: unknown) => migrateMeta<SavedState>(raw, STATE_STEPS, isSavedState);
 
 /** Identity of everything a state depends on. Pure, so it is unit-tested. */
 export function stateFingerprint(
@@ -42,14 +61,18 @@ export class StateStore {
 
   async save(systemId: string, fingerprint: string, state: ArrayBuffer): Promise<SavedState> {
     const dir = await this.#root();
+    await assertNotNewer(dir, metaKey(systemId), migrateStateMeta);
     // Write the state first and the metadata last, so a half-written state is never trusted.
     await removeQuietly(dir, metaKey(systemId));
     await writeFile(dir, stateKey(systemId), state);
+    const now = new Date().toISOString();
     const meta: SavedState = {
+      v: 1,
       systemId,
       fingerprint,
       size: state.byteLength,
-      savedAt: new Date().toISOString(),
+      savedAt: now,
+      lastUsedAt: now,
     };
     await writeJson(dir, metaKey(systemId), meta);
     return meta;
@@ -58,8 +81,10 @@ export class StateStore {
   /** Metadata only (cheap): for the panel's "resumes where you left off" line. */
   async peek(systemId: string, fingerprint: string): Promise<SavedState | undefined> {
     const dir = await this.#root();
-    const meta = await readJson(dir, metaKey(systemId));
-    if (!isSavedState(meta)) return undefined;
+    const read = await readMeta(dir, metaKey(systemId), migrateStateMeta);
+    // Newer-format or unreadable metadata: not usable here, and not ours to delete.
+    if (read?.kind !== "ok") return undefined;
+    const meta = read.meta;
     if (meta.fingerprint !== fingerprint) {
       await removeQuietly(dir, stateKey(systemId), metaKey(systemId));
       return undefined;
@@ -72,7 +97,48 @@ export class StateStore {
     if (!meta) return undefined;
     const file = await readFile(await this.#root(), stateKey(systemId));
     if (!file || file.size !== meta.size) return undefined;
+    // Loading is "use": it keeps a state a visitor keeps resuming from being evicted first.
+    await this.#touch(systemId, meta);
     return file.arrayBuffer();
+  }
+
+  async #touch(systemId: string, meta: SavedState) {
+    try {
+      const dir = await this.#root();
+      await writeJson(dir, metaKey(systemId), { ...meta, lastUsedAt: new Date().toISOString() });
+    } catch {
+      // not worth surfacing
+    }
+  }
+
+  /** Every saved state in the folder, orphaned ones included. */
+  async list(): Promise<StoredItem<SavedState>[]> {
+    return listItems(await this.#root(), "state", migrateStateMeta);
+  }
+
+  /**
+   * Make room for a state of `bytes` bytes by deleting other systems' states, least recently used first.
+   * Disk images are never touched. Returns the evicted system ids, or `ok: false` (and deletes nothing) when
+   * even every other state wouldn't be enough. Without an estimate there is nothing to decide, so it is ok.
+   */
+  async makeRoom(
+    systemId: string,
+    bytes: number,
+    estimate: StorageEstimate | undefined,
+  ): Promise<{ ok: boolean; evicted: string[] }> {
+    const items = await this.list();
+    // Saving replaces this system's own state, which frees its bytes.
+    const own = items.find((i) => i.systemId === systemId)?.size ?? 0;
+    const needed = shortfall(estimate, Math.max(0, bytes - own));
+    if (needed === 0) return { ok: true, evicted: [] };
+    // Orphaned or unreadable states are junk and go first; newer-format ones are not ours to delete.
+    const candidates = items.flatMap((i) =>
+      i.newer ? [] : [{ systemId: i.systemId, size: i.size, lastUsedAt: i.meta?.lastUsedAt ?? "" }],
+    );
+    const { evict, enough } = chooseEvictions(candidates, systemId, needed);
+    if (!enough) return { ok: false, evicted: [] };
+    for (const id of evict) await this.remove(id);
+    return { ok: true, evicted: evict };
   }
 
   async remove(systemId: string): Promise<void> {
@@ -83,13 +149,13 @@ export class StateStore {
 const stateKey = (systemId: string) => `${safeId(systemId)}.state`;
 const metaKey = (systemId: string) => `${safeId(systemId)}.json`;
 
-function isSavedState(v: unknown): v is SavedState {
-  if (typeof v !== "object" || v === null) return false;
-  const o = v as Record<string, unknown>;
+function isSavedState(o: Record<string, unknown>): o is Record<string, unknown> & SavedState {
   return (
-    typeof o.systemId === "string" &&
-    typeof o.fingerprint === "string" &&
-    typeof o.size === "number" &&
-    typeof o.savedAt === "string"
+    o.v === 1 &&
+    isString(o.systemId) &&
+    isString(o.fingerprint) &&
+    isNumber(o.size) &&
+    isString(o.savedAt) &&
+    isString(o.lastUsedAt)
   );
 }

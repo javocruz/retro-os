@@ -4,11 +4,36 @@
  * which v86 reads in slices, so even large images never have to fit in memory.
  */
 
-import { opfsDir, readJson, removeQuietly, safeId, writeJson, type DirectoryLike } from "./opfs";
+import { isNumber, isString, migrateMeta, type MigrationStep } from "./migrate";
+import {
+  assertNotNewer,
+  listItems,
+  opfsDir,
+  readMeta,
+  removeQuietly,
+  safeId,
+  writeJson,
+  type DirectoryLike,
+  type StoredItem,
+} from "./opfs";
 
 export type { DirectoryLike } from "./opfs";
 
-export type StoredImage = { systemId: string; name: string; size: number; savedAt: string };
+export type StoredImage = {
+  /** Schema version of this file; see IMAGE_STEPS. */
+  v: 1;
+  systemId: string;
+  name: string;
+  size: number;
+  savedAt: string;
+  /** Last time this image booted a machine; storage cleanup orders by it. */
+  lastUsedAt: string;
+};
+
+/** Step `i` upgrades version `i` to `i + 1`; append one to introduce a new version. */
+const IMAGE_STEPS: readonly MigrationStep[] = [(m) => ({ ...m, lastUsedAt: m.savedAt })];
+
+export const migrateImageMeta = (raw: unknown) => migrateMeta<StoredImage>(raw, IMAGE_STEPS, isStoredImage);
 
 export type ImageCheck = { ok: true } | { ok: false; reason: string };
 
@@ -42,6 +67,7 @@ export class ImageStore {
 
   async save(systemId: string, file: File): Promise<StoredImage> {
     const dir = await this.#root();
+    await assertNotNewer(dir, metaKey(systemId), migrateImageMeta);
     const handle = await dir.getFileHandle(imageKey(systemId), { create: true });
     const writable = await handle.createWritable();
     try {
@@ -50,11 +76,14 @@ export class ImageStore {
       await removeQuietly(dir, imageKey(systemId));
       throw err;
     }
+    const now = new Date().toISOString();
     const meta: StoredImage = {
+      v: 1,
       systemId,
       name: file.name,
       size: file.size,
-      savedAt: new Date().toISOString(),
+      savedAt: now,
+      lastUsedAt: now,
     };
     await writeJson(dir, metaKey(systemId), meta);
     return meta;
@@ -62,8 +91,9 @@ export class ImageStore {
 
   async get(systemId: string): Promise<{ file: File; meta: StoredImage } | undefined> {
     const dir = await this.#root();
-    const meta = await readJson(dir, metaKey(systemId));
-    if (!isStoredImage(meta)) return undefined;
+    const read = await readMeta(dir, metaKey(systemId), migrateImageMeta);
+    if (read?.kind !== "ok") return undefined;
+    const meta = read.meta;
     try {
       const file = await (await dir.getFileHandle(imageKey(systemId))).getFile();
       // A half-written copy (tab closed mid-save) has the wrong size: treat it as missing.
@@ -72,6 +102,24 @@ export class ImageStore {
     } catch {
       return undefined;
     }
+  }
+
+  /** Record that this image just booted a machine. Best effort: a failed write never stops a boot. */
+  async touch(systemId: string): Promise<void> {
+    try {
+      const dir = await this.#root();
+      const read = await readMeta(dir, metaKey(systemId), migrateImageMeta);
+      if (read?.kind === "ok") {
+        await writeJson(dir, metaKey(systemId), { ...read.meta, lastUsedAt: new Date().toISOString() });
+      }
+    } catch {
+      // not worth surfacing
+    }
+  }
+
+  /** Every image in the folder, orphaned ones included. */
+  async list(): Promise<StoredItem<StoredImage>[]> {
+    return listItems(await this.#root(), "img", migrateImageMeta);
   }
 
   async remove(systemId: string): Promise<void> {
@@ -83,13 +131,13 @@ export class ImageStore {
 export const imageKey = (systemId: string) => `${safeId(systemId)}.img`;
 export const metaKey = (systemId: string) => `${safeId(systemId)}.json`;
 
-function isStoredImage(v: unknown): v is StoredImage {
-  if (typeof v !== "object" || v === null) return false;
-  const o = v as Record<string, unknown>;
+function isStoredImage(o: Record<string, unknown>): o is Record<string, unknown> & StoredImage {
   return (
-    typeof o.systemId === "string" &&
-    typeof o.name === "string" &&
-    typeof o.size === "number" &&
-    typeof o.savedAt === "string"
+    o.v === 1 &&
+    isString(o.systemId) &&
+    isString(o.name) &&
+    isNumber(o.size) &&
+    isString(o.savedAt) &&
+    isString(o.lastUsedAt)
   );
 }

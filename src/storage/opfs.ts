@@ -1,7 +1,9 @@
 /** Small helpers over the Origin Private File System, shared by the image and state stores. */
 
+import type { MigrateResult } from "./migrate";
+
 /** The subset of the OPFS directory API we use; lets tests pass an in-memory fake. */
-export type DirectoryLike = Pick<FileSystemDirectoryHandle, "getFileHandle" | "removeEntry">;
+export type DirectoryLike = Pick<FileSystemDirectoryHandle, "getFileHandle" | "removeEntry" | "keys">;
 
 /** Whether this browser can keep files between visits (OPFS with writable streams). */
 export function canPersist(): boolean {
@@ -35,10 +37,16 @@ export async function opfsUsable(): Promise<boolean> {
 
 /** A named folder in OPFS, created on first use. */
 export async function opfsDir(name: string): Promise<DirectoryLike> {
-  // Ask the browser not to evict our files under storage pressure; it may say no, which is fine.
-  void navigator.storage.persist?.();
   const root = await navigator.storage.getDirectory();
   return root.getDirectoryHandle(name, { create: true });
+}
+
+/**
+ * Ask the browser not to evict our files under storage pressure. Only worth asking when a visitor keeps
+ * something big (a disk image): some browsers show a prompt, and it may say no, which is fine.
+ */
+export function requestPersistence(): void {
+  void navigator.storage?.persist?.().catch(() => undefined);
 }
 
 /** System ids become file names, so only allow characters that can't escape the folder. */
@@ -80,4 +88,85 @@ export async function readJson(dir: DirectoryLike, name: string): Promise<unknow
 
 export async function removeQuietly(dir: DirectoryLike, ...names: string[]) {
   for (const name of names) await dir.removeEntry(name).catch(() => undefined);
+}
+
+/** Names of the files in a folder. */
+export async function listNames(dir: DirectoryLike): Promise<string[]> {
+  const names: string[] = [];
+  for await (const name of dir.keys()) names.push(name);
+  return names;
+}
+
+/** Size in bytes of a file, or undefined when it doesn't exist. */
+export async function fileSize(dir: DirectoryLike, name: string): Promise<number | undefined> {
+  return (await readFile(dir, name))?.size;
+}
+
+/** A file written by a newer version of the app: we must neither read nor replace it. */
+export class NewerFormatError extends Error {
+  constructor(name: string) {
+    super(`${name} was saved by a newer version of this app`);
+    this.name = "NewerFormatError";
+  }
+}
+
+/**
+ * Read versioned metadata. Undefined when there is no (parseable) file. An older file is upgraded and written
+ * back, best effort; a newer one is returned as "newer" and left untouched.
+ */
+export async function readMeta<T>(
+  dir: DirectoryLike,
+  name: string,
+  migrate: (raw: unknown) => MigrateResult<T>,
+): Promise<MigrateResult<T> | undefined> {
+  const raw = await readJson(dir, name);
+  if (raw === undefined) return undefined;
+  const result = migrate(raw);
+  if (result.kind === "ok" && result.migrated) await writeJson(dir, name, result.meta).catch(() => undefined);
+  return result;
+}
+
+/** Throw before overwriting metadata that a newer version of the app wrote. */
+export async function assertNotNewer(
+  dir: DirectoryLike,
+  name: string,
+  migrate: (raw: unknown) => MigrateResult<unknown>,
+) {
+  const raw = await readJson(dir, name);
+  if (raw !== undefined && migrate(raw).kind === "newer") throw new NewerFormatError(name);
+}
+
+/** One saved thing as the Storage panel sees it: the data file plus its metadata, either of which may be missing. */
+export type StoredItem<M> = {
+  systemId: string;
+  /** Bytes in the data file (0 when it is missing). */
+  size: number;
+  /** Absent for orphaned data, garbage metadata, or metadata from a newer version. */
+  meta?: M;
+  newer: boolean;
+};
+
+/** Everything in a folder, grouped by system, including orphaned files. Sorted by system id. */
+export async function listItems<M>(
+  dir: DirectoryLike,
+  dataExt: string,
+  migrate: (raw: unknown) => MigrateResult<M>,
+): Promise<StoredItem<M>[]> {
+  const ids = new Set<string>();
+  for (const name of await listNames(dir)) {
+    const match = /^([a-z0-9.-]+)\.(?:json|state|img)$/.exec(name);
+    if (match?.[1] && (name.endsWith(`.${dataExt}`) || name.endsWith(".json"))) ids.add(match[1]);
+  }
+  const items: StoredItem<M>[] = [];
+  for (const systemId of [...ids].sort()) {
+    const size = (await fileSize(dir, `${systemId}.${dataExt}`)) ?? 0;
+    const result = await readMeta(dir, `${systemId}.json`, migrate);
+    items.push({
+      systemId,
+      size,
+      meta: result?.kind === "ok" ? result.meta : undefined,
+      newer: result?.kind === "newer",
+    });
+  }
+  return items;
 }

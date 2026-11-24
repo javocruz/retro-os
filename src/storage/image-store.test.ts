@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ImageStore, checkImage, imageKey } from "./image-store";
+import { ImageStore, checkImage, imageKey, metaKey } from "./image-store";
+import { NewerFormatError } from "./opfs";
 import { memoryDir } from "./memory-dir.test-helper";
 
 const MB = 1024 * 1024;
@@ -51,5 +52,73 @@ describe("ImageStore", () => {
   it("refuses ids that could escape the directory", async () => {
     const { dir } = memoryDir();
     await expect(new ImageStore(async () => dir).get("../x")).rejects.toThrow(/Unsafe/);
+  });
+
+  it("upgrades v0 metadata on read and writes it back", async () => {
+    const { dir, files } = memoryDir();
+    const store = new ImageStore(async () => dir);
+    await store.save("windows-98", new File([new Uint8Array(2048)], "w98.img"));
+    const v0 = { systemId: "windows-98", name: "w98.img", size: 2048, savedAt: "2026-11-01T10:00:00.000Z" };
+    files.set(metaKey("windows-98"), new TextEncoder().encode(JSON.stringify(v0)));
+
+    const got = await store.get("windows-98");
+    expect(got?.meta).toMatchObject({ v: 1, lastUsedAt: v0.savedAt });
+    expect(JSON.parse(new TextDecoder().decode(files.get(metaKey("windows-98"))))).toMatchObject({
+      v: 1,
+      lastUsedAt: v0.savedAt,
+    });
+  });
+
+  it("leaves metadata from a newer version untouched, and refuses to overwrite it", async () => {
+    const { dir, files } = memoryDir();
+    const store = new ImageStore(async () => dir);
+    await store.save("windows-98", new File([new Uint8Array(2048)], "w98.img"));
+    const future = new TextEncoder().encode(JSON.stringify({ v: 7, whatever: true }));
+    files.set(metaKey("windows-98"), future);
+    const before = new Uint8Array(files.get(imageKey("windows-98"))!);
+
+    expect(await store.get("windows-98")).toBeUndefined();
+    await store.touch("windows-98");
+    await expect(store.save("windows-98", new File([new Uint8Array(512)], "x.img"))).rejects.toBeInstanceOf(
+      NewerFormatError,
+    );
+    expect(files.get(metaKey("windows-98"))).toEqual(future);
+    expect(files.get(imageKey("windows-98"))).toEqual(before);
+  });
+
+  it("treats garbage metadata as missing", async () => {
+    const { dir, files } = memoryDir();
+    const store = new ImageStore(async () => dir);
+    await store.save("windows-98", new File([new Uint8Array(2048)], "w98.img"));
+    files.set(metaKey("windows-98"), new TextEncoder().encode("{not json"));
+    expect(await store.get("windows-98")).toBeUndefined();
+  });
+
+  it("touch moves lastUsedAt forward and keeps savedAt", async () => {
+    const { dir } = memoryDir();
+    const store = new ImageStore(async () => dir);
+    const saved = await store.save("windows-95", new File([new Uint8Array(1024)], "a.img"));
+    await new Promise((r) => setTimeout(r, 5));
+    await store.touch("windows-95");
+    const got = await store.get("windows-95");
+    expect(got?.meta.savedAt).toBe(saved.savedAt);
+    expect(Date.parse(got!.meta.lastUsedAt)).toBeGreaterThan(Date.parse(saved.lastUsedAt));
+  });
+
+  it("lists images, including orphaned data, and removes by system", async () => {
+    const { dir, files } = memoryDir();
+    const store = new ImageStore(async () => dir);
+    await store.save("windows-98", new File([new Uint8Array(2048)], "w98.img"));
+    files.set(imageKey("windows-3.1"), new Uint8Array(512)); // data without metadata
+    files.set(".probe", new Uint8Array(1));
+
+    const items = await store.list();
+    expect(items.map((i) => [i.systemId, i.size, i.meta?.name])).toEqual([
+      ["windows-3.1", 512, undefined],
+      ["windows-98", 2048, "w98.img"],
+    ]);
+
+    await store.remove("windows-3.1");
+    expect((await store.list()).map((i) => i.systemId)).toEqual(["windows-98"]);
   });
 });
