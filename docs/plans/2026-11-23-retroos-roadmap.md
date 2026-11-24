@@ -104,6 +104,8 @@ Groundwork the later milestones rely on.
 - **10.1 Storage manager:** check `navigator.storage.estimate()` before saving a disk or state; a panel listing
   saved disks and states with sizes and Delete; least-recently-used cleanup of old states when space runs low;
   ask for persistent storage at the moment a visitor saves something big. (M)
+  Status: done (`src/storage/quota.ts`, Storage dialog in `src/launcher/StorageContent.tsx`). Margin is
+  max(50 MB, 10% of quota) capped at 1 GB; only saved states are evicted, never visitors' disk images.
 - **10.2 Deeper disk checks:** read the partition table (MBR signature 0x55AA). Recognise VHD, VDI and VMDK
   headers and explain how to convert them; recognise an ISO (`CD001`) and offer to boot it as a CD-ROM, which
   lets visitors install Windows in the browser from their own install CD (slow, but real). (M)
@@ -121,11 +123,15 @@ Groundwork the later milestones rely on.
   `auto_pause`. Saves laptop battery. (S) Done (PCs: pause on `visibilitychange`; Macs: `auto_pause=true`).
 - **10.6 Versioned storage formats:** a schema version in the JSON stored next to each disk and state, with
   migrations, so a future update never loses a visitor's disk or saved machine. (S)
+  Status: done (`src/storage/migrate.ts`; images at v2, states at v1). Metadata from a newer deploy is left
+  untouched, never deleted.
 - **10.7 Security headers:** a Content Security Policy that only allows our own scripts, frames from
   infinitemac.org and nothing else; `Permissions-Policy`; `Referrer-Policy`. Tested against the deployed preview.
-  (S)
+  (S) Status: shipped early with the security hardening PR (#2); `connect-src` now also allows infinitemac.org
+  for the 10.3 health probe. Testing against a deployed preview waits for a deploy target.
 - **Done when:** each failure (offline, Infinite Mac down, storage full, corrupt state, frozen guest, wrong file)
-  has an e2e test that ends in a clear, recoverable message.
+  has an e2e test that ends in a clear, recoverable message. Covered by `tests/smoke/storage.spec.ts`,
+  `robustness.spec.ts` and `disks.spec.ts`.
 
 ## M11 Testing depth (M)
 
