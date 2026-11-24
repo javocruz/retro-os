@@ -261,7 +261,21 @@ export function Launcher() {
     } catch (err) {
       // Storage full or blocked: still let them boot this visit.
       console.warn("Could not keep the disk image", err);
-      setByo((b) => ({ ...b, [id]: { kind: "ready", file, media, warning, persisted: false } }));
+      // A failed replace leaves the old copy in place; say so rather than pretend there is none.
+      const previous = await store.get(id).catch(() => undefined);
+      setByo((b) => ({
+        ...b,
+        [id]: {
+          kind: "ready",
+          file,
+          media,
+          warning,
+          persisted: false,
+          note: previous
+            ? "Couldn't replace the kept copy; the previous one is still stored and will be used next visit."
+            : undefined,
+        },
+      }));
     }
   };
 
@@ -331,6 +345,7 @@ export function Launcher() {
               notice={saveNotice}
               onSaveState={fingerprintFor(powered.id) ? (st) => saveState(powered.id, st) : undefined}
               switching={switching}
+              inputBlocked={dialog !== undefined}
               onPrev={(at) => step(-1, at)}
               onNext={(at) => step(1, at)}
               onPowerOff={() => afterSwitchOff(() => setPoweredId(undefined))}

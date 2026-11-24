@@ -93,6 +93,14 @@ test("a Mac says it needs a connection when the visitor is offline, and the cont
 test("a Mac says Infinite Mac can't be reached when it is down", async ({ page }) => {
   const { problems } = watchProblems(page, [/ERR_CONNECTION_REFUSED/]);
   await page.route("https://infinitemac.org/**", (route) => route.abort("connectionrefused"));
+  // WebKit lets some aborted-route fetches through as opaque successes, so make the probe's failure explicit.
+  await page.addInitScript(() => {
+    const realFetch = window.fetch.bind(window);
+    window.fetch = (input, init) =>
+      String(input instanceof Request ? input.url : input).startsWith("https://infinitemac.org/")
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : realFetch(input, init);
+  });
   // short-timeouts: the verdict comes at the soft timeout, 1.5 s here instead of 20 s (see debug.ts).
   await page.goto("/?system=system-1&debug=short-timeouts");
   await powerOn(page);

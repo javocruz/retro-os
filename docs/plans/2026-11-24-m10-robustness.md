@@ -41,6 +41,14 @@ full, corrupt state, frozen guest, wrong file) ends in a clear, recoverable mess
   9. The frozen-machine prompt takes focus when it appears.
   10. WebKit: its ephemeral test sessions refuse OPFS, so the app (correctly) says it can't keep the image and
       never reaches the space check; the smoke test now expects that message there instead of the space note.
+- Second review fixes (`fix: release input for dialogs; recheck probe; lock orphan cleanup`):
+  1. Opening a dialog releases the guest's keyboard (`Stage` `inputBlocked`), so Esc and Tab work in About,
+     Legal and Storage while a PC runs; smoke-tested.
+  2. Infinite Mac: a slow boot runs a fresh probe (10 s timeout, `probeTimeoutMs`) and fails as "can't be
+     reached" only if that fails too; otherwise the busy label stays and the hard timer decides.
+  3. `makeRoom` removes orphans through `removeIfOrphan`, which re-checks metadata and age under the lock.
+  4. `peek` deletes a mismatched state only after re-reading its metadata under the lock.
+  5. A failed image replace keeps the old copy's info and says it will be used next visit.
 
 ## In progress
 

@@ -9,7 +9,9 @@ export function createMachine(spec: SystemSpec): Machine {
     case "infinite-mac":
       return new InfiniteMacMachine(
         spec,
-        debugFlag("short-timeouts") ? { softTimeoutMs: 1500, hardTimeoutMs: 10_000 } : {},
+        debugFlag("short-timeouts")
+          ? { softTimeoutMs: 1500, hardTimeoutMs: 10_000, probeTimeoutMs: 2000 }
+          : {},
       );
     case "v86":
       return new V86Machine(spec);

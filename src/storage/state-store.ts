@@ -95,7 +95,13 @@ export class StateStore {
     if (read?.kind !== "ok") return undefined;
     const meta = read.meta;
     if (meta.fingerprint !== fingerprint) {
-      await removeQuietly(dir, stateKey(systemId), metaKey(systemId));
+      // Re-check under the lock: another tab may have just saved a state that does match.
+      await withStorageLock(systemId, async () => {
+        const again = await readMeta(dir, metaKey(systemId), migrateStateMeta);
+        if (again?.kind === "ok" && again.meta.fingerprint !== fingerprint) {
+          await removeQuietly(dir, stateKey(systemId), metaKey(systemId));
+        }
+      });
       return undefined;
     }
     return meta;
@@ -156,8 +162,27 @@ export class StateStore {
     );
     const { evict, enough } = chooseEvictions(candidates, systemId, needed);
     if (!enough) return { ok: false, evicted: [] };
-    for (const id of evict) await this.remove(id);
-    return { ok: true, evicted: evict };
+    const orphans = new Set(candidates.filter((c) => c.lastUsedAt === "").map((c) => c.systemId));
+    const evicted: string[] = [];
+    let complete = true;
+    for (const id of evict) {
+      // A state that looked like junk may have just become a finished save in another tab.
+      if (orphans.has(id) ? await this.#removeIfOrphan(id) : (await this.remove(id), true)) evicted.push(id);
+      else complete = false;
+    }
+    return { ok: complete, evicted };
+  }
+
+  /** Delete a state only if, under the lock, it still has no metadata and hasn't been written lately. */
+  #removeIfOrphan(systemId: string): Promise<boolean> {
+    return withStorageLock(systemId, async () => {
+      const dir = await this.#root();
+      if ((await readMeta(dir, metaKey(systemId), migrateStateMeta)) !== undefined) return false;
+      const data = await readFile(dir, stateKey(systemId));
+      if (data && Date.now() - data.lastModified < IN_FLIGHT_MS) return false;
+      await removeQuietly(dir, stateKey(systemId), metaKey(systemId));
+      return true;
+    });
   }
 
   remove(systemId: string): Promise<void> {

@@ -318,3 +318,63 @@ describe("StateStore across tabs", () => {
     expect(names).toEqual(Array(3).fill("retroos:storage:freedos"));
   });
 });
+
+describe("StateStore cleanup under the lock", () => {
+  const MB = 1024 * 1024;
+  const freedosFp = () => stateFingerprint(freedos);
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** navigator.locks whose first request first runs `before` (another tab acting just before we get the lock). */
+  function lockWith(before: () => Promise<void>) {
+    let inside = false;
+    let first = true;
+    vi.stubGlobal("navigator", {
+      locks: {
+        request: async <T>(_name: string, fn: () => Promise<T>) => {
+          if (first && !inside) {
+            first = false;
+            inside = true;
+            await before();
+            inside = false;
+          }
+          return fn();
+        },
+      },
+    });
+  }
+
+  it("does not delete a state whose metadata appeared after it was picked as an orphan", async () => {
+    vi.setSystemTime(new Date("2026-11-24T12:00:00Z"));
+    const { dir, files } = memoryDir();
+    const store = new StateStore(async () => dir);
+    const w = await (await dir.getFileHandle("other.state", { create: true })).createWritable();
+    await w.write(new Uint8Array(50));
+    await w.close();
+    vi.setSystemTime(new Date("2026-11-24T12:30:00Z"));
+    // Another tab finishes its save (data, then metadata) before we get the lock.
+    lockWith(async () => {
+      const meta = { v: 1, systemId: "other", fingerprint: "fp", size: 50, savedAt: "x", lastUsedAt: "y" };
+      files.set("other.json", new TextEncoder().encode(JSON.stringify(meta)));
+    });
+    const tight = { usage: 500 * MB - (50 * MB + 15), quota: 500 * MB };
+    expect(await store.makeRoom("windows-95", 40, tight)).toEqual({ ok: false, evicted: [] });
+    expect(files.has("other.state")).toBe(true);
+  });
+
+  it("does not delete a state on a fingerprint mismatch when a matching one was saved meanwhile", async () => {
+    vi.setSystemTime(new Date("2026-11-24T12:00:00Z"));
+    const { dir, files } = memoryDir();
+    const store = new StateStore(async () => dir);
+    await store.save("freedos", "old-fingerprint", new Uint8Array([1, 2, 3]).buffer);
+    lockWith(async () => {
+      await new StateStore(async () => dir).save("freedos", freedosFp(), new Uint8Array([4, 5, 6]).buffer);
+    });
+    expect(await store.peek("freedos", freedosFp())).toBeUndefined();
+    expect(files.has("freedos.state")).toBe(true);
+    expect((await store.peek("freedos", freedosFp()))?.size).toBe(3);
+  });
+});

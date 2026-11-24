@@ -38,6 +38,7 @@ export function Stage({
   notice,
   onSaveState,
   switching,
+  inputBlocked = false,
   onPrev,
   onNext,
   onPowerOff,
@@ -54,6 +55,8 @@ export function Stage({
   /** Called with the machine's state before it is switched off, when it can save one. */
   onSaveState?(state: ArrayBuffer): Promise<void>;
   switching: boolean;
+  /** A dialog is open: the guest must not hold the keyboard, or Esc and Tab never reach the dialog. */
+  inputBlocked?: boolean;
   /** `clickedAt`: when the visitor clicked (performance.now()), so the next boot's timeline includes the save. */
   onPrev(clickedAt: number): void;
   onNext(clickedAt: number): void;
@@ -104,6 +107,16 @@ export function Stage({
     machineRef.current?.setInputCaptured(on);
     setCaptured(on);
   };
+
+  const [seenBlocked, setSeenBlocked] = useState(false);
+  if (inputBlocked !== seenBlocked) {
+    // Adjusting state while rendering (not in an effect) avoids a frame that still says "input captured".
+    setSeenBlocked(inputBlocked);
+    if (inputBlocked) setCaptured(false);
+  }
+  useEffect(() => {
+    if (inputBlocked) machineRef.current?.setInputCaptured(false);
+  }, [inputBlocked]);
 
   // Hold Esc to release the keyboard. A tap still reaches the guest (Esc closes menus in every OS here).
   useEffect(() => {

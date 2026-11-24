@@ -135,7 +135,7 @@ test("a running PC's disk image can't be deleted from Storage until it is powere
   await expectNoSeriousA11y(page, "storage dialog, image in use");
   // The machine is untouched: it was not rebooted behind the dialog.
   await expect(machine).toHaveAttribute("data-status", "running");
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(machine).toHaveAttribute("data-status", "running");
 
@@ -175,4 +175,32 @@ test("the Storage dialog says so when nothing is saved", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Storage" });
   await expect(dialog).toContainText("Nothing is saved in this browser yet.");
   await expectNoSeriousA11y(page, "empty storage dialog");
+});
+
+test("dialogs work from the keyboard while a PC is running", async ({ page }) => {
+  await page.goto("/?system=freedos");
+  await page.getByRole("button", { name: /Power on|Resume/ }).click();
+  await expect(page.locator(".v86-text")).toContainText("A:\\>", { timeout: 30_000 });
+  // The guest holds the keyboard once the screen is clicked.
+  await page.locator(".stage-screen").click();
+  // A click into the screen may lock the pointer (Firefox), so send the click to the button directly.
+  await page.getByRole("button", { name: "Storage" }).dispatchEvent("click");
+  const dialog = page.getByRole("dialog", { name: "Storage" });
+  await expect(dialog).toBeVisible();
+
+  // The guest's keyboard handler cancels the default action of every key it owns, which is what stops Tab
+  // from moving focus. Registered last, this listener sees whether anyone cancelled it.
+  await page.evaluate(() => {
+    const w = window as unknown as { __tabCancelled?: boolean };
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") w.__tabCancelled = e.defaultPrevented;
+    });
+  });
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => (window as unknown as { __tabCancelled?: boolean }).__tabCancelled)).toBe(
+    false,
+  );
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
 });

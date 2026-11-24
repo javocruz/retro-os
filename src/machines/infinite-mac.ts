@@ -20,6 +20,9 @@ export const SOFT_TIMEOUT_MS = 20_000;
 /** How long to wait for `emulator_loaded` before giving up. Heavy PowerPC systems need minutes. */
 export const HARD_TIMEOUT_MS = 5 * 60_000;
 
+/** How long one reachability probe may take before it counts as failed. */
+export const PROBE_TIMEOUT_MS = 10_000;
+
 export const OFFLINE_MESSAGE =
   "You're offline. Macs and NeXT run on infinitemac.org and need a connection; the PCs (FreeDOS, KolibriOS) work offline.";
 export const UNREACHABLE_MESSAGE =
@@ -32,6 +35,8 @@ const HARD_TIMEOUT_MESSAGE =
 export type InfiniteMacOptions = {
   softTimeoutMs?: number;
   hardTimeoutMs?: number;
+  /** A probe that hasn't answered by then counts as unreachable (a blackholed host never refuses). */
+  probeTimeoutMs?: number;
   isOnline?: () => boolean;
   /** Resolves when Infinite Mac answers at all (any status); rejects when the network can't reach it. */
   probe?: (origin: string, signal: AbortSignal) => Promise<unknown>;
@@ -101,6 +106,7 @@ export class InfiniteMacMachine implements Machine {
     const {
       softTimeoutMs = SOFT_TIMEOUT_MS,
       hardTimeoutMs = HARD_TIMEOUT_MS,
+      probeTimeoutMs = PROBE_TIMEOUT_MS,
       isOnline = () => navigator.onLine,
       probe = defaultProbe,
     } = this.#options;
@@ -135,8 +141,7 @@ export class InfiniteMacMachine implements Machine {
       let slow = false;
       let over = false;
       let failed = false;
-      // The probe only decides what a slow boot means; a healthy boot never waits for it or fails because of it.
-      let probeFailed = false;
+      let probing = false;
       const probeAbort = new AbortController();
       // Stop watching for boot problems; a running machine reports its own errors through onStop.
       const settle = () => {
@@ -157,16 +162,40 @@ export class InfiniteMacMachine implements Machine {
         detach();
         reject(error);
       };
-      // Slow with an unreachable site is "down"; slow with a reachable one is just "busy".
-      const judgeSlowBoot = () => {
-        if (loaded || failed) return;
-        if (probeFailed) fail(new Error(UNREACHABLE_MESSAGE));
-        else onProgress(0.4, SLOW_LABEL);
+      // One reachability check; false when it rejects or takes longer than the probe timeout.
+      const runProbe = () =>
+        new Promise<boolean>((resolve) => {
+          const own = new AbortController();
+          const timer = window.setTimeout(() => {
+            own.abort();
+            resolve(false);
+          }, probeTimeoutMs);
+          probeAbort.signal.addEventListener("abort", () => window.clearTimeout(timer), { once: true });
+          probe(INFINITE_MAC_ORIGIN, own.signal).then(
+            () => {
+              window.clearTimeout(timer);
+              resolve(true);
+            },
+            () => {
+              window.clearTimeout(timer);
+              resolve(false);
+            },
+          );
+        });
+      // A slow boot is "busy" unless a fresh probe says the site is down. An early probe's verdict is stale by now
+      // (a blip must not fail a heavy but healthy boot), so ask again; the hard timer decides otherwise.
+      const judgeSlowBoot = async () => {
+        if (loaded || failed || probing) return;
+        onProgress(0.4, SLOW_LABEL);
+        probing = true;
+        const reachable = await runProbe();
+        probing = false;
+        if (!reachable && !loaded && !failed) fail(new Error(UNREACHABLE_MESSAGE));
       };
       const hardTimer = window.setTimeout(() => fail(new Error(HARD_TIMEOUT_MESSAGE)), hardTimeoutMs);
       const softTimer = window.setTimeout(() => {
         slow = true;
-        judgeSlowBoot();
+        void judgeSlowBoot();
       }, softTimeoutMs);
       const onOffline = () => {
         if (!loaded) fail(new Error(OFFLINE_MESSAGE));
@@ -176,11 +205,9 @@ export class InfiniteMacMachine implements Machine {
         settle();
         detach();
       };
-      // In parallel with the frame, so a slow probe never delays a working boot.
-      probe(INFINITE_MAC_ORIGIN, probeAbort.signal).catch(() => {
-        if (probeAbort.signal.aborted) return;
-        probeFailed = true;
-        if (slow) judgeSlowBoot();
+      // In parallel with the frame, so a slow probe never delays a working boot. Only a slow boot ever acts on it.
+      void runProbe().then((reachable) => {
+        if (!reachable && slow && !probeAbort.signal.aborted) void judgeSlowBoot();
       });
       signal?.addEventListener(
         "abort",

@@ -122,17 +122,57 @@ describe("Infinite Mac boot health", () => {
     expect(labels).not.toContain(SLOW_LABEL);
   });
 
-  it("fails when the probe is rejected after the soft timeout and nothing has loaded", async () => {
-    let rejectProbe!: (e: Error) => void;
-    const { result } = boot({
+  it("keeps the busy label when an early probe failed but a fresh one succeeds", async () => {
+    const probe = vi
+      .fn<() => Promise<unknown>>()
+      .mockRejectedValueOnce(new TypeError("blip"))
+      .mockResolvedValue({});
+    const { result, labels } = boot({
       isOnline: () => true,
-      probe: () => new Promise<never>((_, rej) => (rejectProbe = rej)),
+      probe,
       softTimeoutMs: 1000,
       hardTimeoutMs: 5000,
     });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(probe).toHaveBeenCalledTimes(2);
+    expect(labels.at(-1)).toBe(SLOW_LABEL);
+    await vi.advanceTimersByTimeAsync(1000);
+    loaded();
+    await expect(result).resolves.toBeUndefined();
+  });
+
+  it("leaves a slow boot to the hard timer when the fresh probe succeeds", async () => {
+    const probe = vi
+      .fn<() => Promise<unknown>>()
+      .mockRejectedValueOnce(new TypeError("blip"))
+      .mockResolvedValue({});
+    const { result } = boot({ isOnline: () => true, probe, softTimeoutMs: 1000, hardTimeoutMs: 5000 });
+    const assertion = expect(result).rejects.toThrow(/did not finish loading/);
+    await vi.advanceTimersByTimeAsync(5000);
+    await assertion;
+  });
+
+  it("fails as unreachable when the fresh probe fails too", async () => {
+    const probe = vi.fn(() => Promise.reject(new TypeError("down")));
+    const { result } = boot({ isOnline: () => true, probe, softTimeoutMs: 1000, hardTimeoutMs: 5000 });
     const assertion = expect(result).rejects.toThrow(UNREACHABLE_MESSAGE);
     await vi.advanceTimersByTimeAsync(1000);
-    rejectProbe(new TypeError("late"));
+    await assertion;
+    expect(probe).toHaveBeenCalledTimes(2);
+  });
+
+  it("treats a probe that never answers as unreachable after its timeout", async () => {
+    const { result } = boot({
+      isOnline: () => true,
+      probe: () => new Promise(() => {}),
+      probeTimeoutMs: 2000,
+      softTimeoutMs: 1000,
+      hardTimeoutMs: 60_000,
+    });
+    const assertion = expect(result).rejects.toThrow(UNREACHABLE_MESSAGE);
+    // The fresh probe starts at the soft timeout (1 s) and gives up 2 s later.
+    await vi.advanceTimersByTimeAsync(2999);
+    await vi.advanceTimersByTimeAsync(1);
     await assertion;
   });
 
