@@ -29,6 +29,8 @@ test("a PC pauses while the tab is hidden and resumes when it comes back", async
   await setTabHidden(page, true);
   await expect(machine).toHaveAttribute("data-paused", "true");
   await expect(page.getByText("Paused while this tab is in the background")).toBeVisible();
+  // v86 stops on its next tick; resuming before that never restarts it, which hid a bug on fast machines.
+  await page.waitForTimeout(500);
 
   await setTabHidden(page, false);
   await expect(machine).not.toHaveAttribute("data-paused", /.*/);

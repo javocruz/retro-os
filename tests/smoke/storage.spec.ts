@@ -84,8 +84,10 @@ test("the Storage dialog lists a saved machine and deletes it after a confirm", 
 test("a full browser says so, and the disk image still boots this visit", async ({ page }) => {
   const { assertClean } = watchProblems(page);
   await page.addInitScript(() => {
-    // 1 MB free of 1 GB.
-    navigator.storage.estimate = async () => ({ usage: 1023 * 1024 * 1024, quota: 1024 * 1024 * 1024 });
+    // 1 MB free of 1 GB. Some WebKit builds (Linux CI) have no navigator.storage at all; the app then can't
+    // keep files, which the canKeep branch below covers.
+    if (navigator.storage)
+      navigator.storage.estimate = async () => ({ usage: 1023 * 1024 * 1024, quota: 1024 * 1024 * 1024 });
   });
   await page.goto("/?system=windows-98");
   // WebKit's ephemeral test sessions refuse every OPFS file, so the app never reaches its space check and
@@ -146,7 +148,8 @@ test("a running PC's disk image can't be deleted from Storage until it is powere
 });
 
 test("corrupt saved-state files boot cleanly instead of crashing", async ({ page }) => {
-  const { assertClean } = watchProblems(page);
+  // Firefox logs this when the test's own reload cancels storage work still in flight; it isn't an app error.
+  const { assertClean } = watchProblems(page, [/InvalidStateError: Navigated away from page/]);
   await page.goto("/?system=freedos");
   test.skip(!(await browserCanKeepFiles(page)), "this browser can't keep files");
 

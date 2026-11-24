@@ -73,8 +73,13 @@ export function MachineView({
     const machine = createMachine(spec);
     const timeline = new BootTimeline(spec.id, startedAt);
     const abort = new AbortController();
+    let booted = false;
     const report = (s: BootStatus) => {
       if (!abort.signal.aborted) setStatus(s);
+    };
+    // Once running, a late progress report from an adapter must not put the boot screen back.
+    const progress = (s: BootStatus) => {
+      if (!booted) report(s);
     };
     report({ kind: "booting", progress: 0, label: "Powering on" });
     machineRef.current = machine;
@@ -87,7 +92,7 @@ export function MachineView({
         userImageMedia,
         state,
         signal: abort.signal,
-        onProgress: (progress, label) => report({ kind: "booting", progress, label }),
+        onProgress: (p, label) => progress({ kind: "booting", progress: p, label }),
         onPhase: (phase) => {
           timeline.mark(phase);
           if (!abort.signal.aborted) setPhases([...timeline.entries]);
@@ -96,6 +101,7 @@ export function MachineView({
           report(info.kind === "exited" ? { kind: "exited" } : { kind: "error", message: info.message }),
       })
       .then(() => {
+        booted = true;
         report({ kind: "running" });
         // Test hook: stop the emulator directly, so the UI still believes it is running.
         if (takeFreeze()) window.setTimeout(() => machine.pause(), 500);

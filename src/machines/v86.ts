@@ -181,7 +181,11 @@ export class V86Machine implements Machine {
       });
       listen("download-error", (e) => reject(new Error(`Could not load ${e.file_name}`)));
       if (onPhase) this.#unlisten.push(attachBootPhases(emulator, this.#engine, onPhase));
+      // v86 sends emulator-started again on every resume after a pause; only the first one is the boot.
+      let started = false;
       listen("emulator-started", () => {
+        if (started) return;
+        started = true;
         onProgress(1, "Running");
         resolve();
       });
