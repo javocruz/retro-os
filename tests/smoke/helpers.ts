@@ -17,7 +17,24 @@ export function watchProblems(page: Page, ignore: RegExp[] = []) {
     problems.push(`requestfailed: ${r.url()} ${r.failure()?.errorText ?? ""}`);
   });
   page.on("response", (r) => r.status() >= 400 && problems.push(`http ${r.status()}: ${r.url()}`));
-  return { problems, assertClean: () => expect(problems, problems.join("\n")).toEqual([]) };
+  // Content Security Policy violations, in every browser (only Chromium also logs them to the console).
+  void page.addInitScript(() => {
+    const w = window as unknown as { __cspViolations: string[] };
+    w.__cspViolations = [];
+    document.addEventListener("securitypolicyviolation", (e) =>
+      w.__cspViolations.push(`${e.violatedDirective} blocked ${e.blockedURI || "inline"} (${e.sourceFile}:${e.lineNumber})`),
+    );
+  });
+  const cspViolations = async () =>
+    page.isClosed() ? [] : await page.evaluate(() => (window as unknown as { __cspViolations?: string[] }).__cspViolations ?? []);
+  return {
+    problems,
+    assertClean: async () => {
+      const csp = await cspViolations().catch(() => [] as string[]);
+      const all = [...problems, ...csp.map((v) => `csp: ${v}`)];
+      expect(all, all.join("\n")).toEqual([]);
+    },
+  };
 }
 
 /** Fails on serious/critical axe violations. Run on every main screen and open dialog. */

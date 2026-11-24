@@ -1,17 +1,30 @@
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
+import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+import { isolationHeaders, pagesHeadersFile, securityHeaders } from "./security-headers.ts";
 
-// Cross-origin isolation: threaded WebAssembly emulators need SharedArrayBuffer, which browsers only
-// expose when the page is served with these two headers (HANDBOOK 6.5). Production hosting sets the
-// same headers in public/_headers.
-const isolation = {
-  "Cross-Origin-Opener-Policy": "same-origin",
-  "Cross-Origin-Embedder-Policy": "require-corp",
-};
+/** Writes dist/_headers for Cloudflare Pages from the same definitions the preview server uses. */
+function pagesHeaders(): Plugin {
+  let outDir = "dist";
+  return {
+    name: "retroos-pages-headers",
+    apply: "build",
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      writeFileSync(resolve(outDir, "_headers"), pagesHeadersFile());
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react()],
-  server: { headers: isolation },
-  preview: { headers: isolation },
-  test: { include: ["src/**/*.test.ts"], environment: "node", passWithNoTests: true },
+  plugins: [react(), pagesHeaders()],
+  // The dev server only gets isolation: its hot-reload client needs inline scripts that the CSP forbids.
+  // The preview server (production build, used by the browser tests) gets every production header.
+  server: { headers: isolationHeaders },
+  preview: { headers: securityHeaders },
+  test: { include: ["src/**/*.test.ts", "*.test.ts"], environment: "node", passWithNoTests: true },
 });

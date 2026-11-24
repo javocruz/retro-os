@@ -147,7 +147,7 @@ test("demo flow", async ({ page }) => {
     await page.getByRole("button", { name: "Close" }).click();
   });
 
-  assertClean();
+  await assertClean();
 });
 
 test("phone layout", async ({ page }) => {

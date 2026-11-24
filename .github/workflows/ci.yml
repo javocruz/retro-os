@@ -4,23 +4,34 @@ on:
     branches: [main]
   pull_request:
 
+# Least privilege: CI only reads the repository.
+permissions:
+  contents: read
+
+# Actions are pinned to full commit SHAs (a tag can be moved; a SHA can't). Dependabot proposes updates.
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       # .npmrc pins use-node-version, so pnpm fetches the right Node itself.
       - run: pnpm install --frozen-lockfile
       - run: make check
       - run: pnpm build
+      # Fails on known high or critical vulnerabilities in any dependency.
+      - run: pnpm audit --audit-level=high
 
   smoke:
     # Playwright 1.59 (pinned to match the local Chromium) has no build for Ubuntu 26.04.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - run: pnpm install --frozen-lockfile
       # Free test systems (FreeDOS boots for real in the smoke test).
       - run: make images
@@ -30,7 +41,7 @@ jobs:
           CI: "1"
           ALL_BROWSERS: "1"
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: playwright-results
           path: test-results/
