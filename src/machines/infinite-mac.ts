@@ -15,8 +15,37 @@ type ControlEvent =
 type NotificationEvent =
   { type: "emulator_loaded" } | { type: "emulator_exited" } | { type: "emulator_error"; error: string };
 
+/** After this long without `emulator_loaded` the boot screen says Infinite Mac is slow; booting continues. */
+export const SOFT_TIMEOUT_MS = 20_000;
 /** How long to wait for `emulator_loaded` before giving up. Heavy PowerPC systems need minutes. */
-const LOAD_TIMEOUT_MS = 5 * 60_000;
+export const HARD_TIMEOUT_MS = 5 * 60_000;
+
+export const OFFLINE_MESSAGE =
+  "You're offline. Macs and NeXT run on infinitemac.org and need a connection; the PCs (FreeDOS, KolibriOS) work offline.";
+export const UNREACHABLE_MESSAGE =
+  "Infinite Mac can't be reached right now. It may be down; try again later or pick a PC.";
+export const SLOW_LABEL = "Still loading: Infinite Mac is busy…";
+const HARD_TIMEOUT_MESSAGE =
+  "Infinite Mac did not finish loading in 5 minutes. It may be busy or down; press Restart to try again, or pick a PC.";
+
+/** Everything the adapter takes from the outside world, so tests can fake time, the network and connectivity. */
+export type InfiniteMacOptions = {
+  softTimeoutMs?: number;
+  hardTimeoutMs?: number;
+  isOnline?: () => boolean;
+  /** Resolves when Infinite Mac answers at all (any status); rejects when the network can't reach it. */
+  probe?: (origin: string, signal: AbortSignal) => Promise<unknown>;
+};
+
+/**
+ * `no-cors` makes the response opaque (we can't read it) but a network failure, DNS error or refused connection
+ * still rejects, which is all we need to tell "unreachable" from "slow". The probe asks for /embed because the
+ * page's cross-origin isolation (COEP) only lets no-cors responses through when they carry
+ * `Cross-Origin-Resource-Policy: cross-origin`, which the embed page sends and, say, /favicon.ico does not.
+ * HEAD keeps it to headers.
+ */
+const defaultProbe: NonNullable<InfiniteMacOptions["probe"]> = (origin, signal) =>
+  fetch(`${origin}/embed`, { method: "HEAD", mode: "no-cors", cache: "no-store", signal });
 
 export function buildEmbedUrl(engine: InfiniteMacEngine, scale = 1, origin = INFINITE_MAC_ORIGIN): string {
   const url = new URL("/embed", origin);
@@ -28,6 +57,8 @@ export function buildEmbedUrl(engine: InfiniteMacEngine, scale = 1, origin = INF
   // No `screenSize`: in embed mode the guest screen is the iframe's size divided by screen_scale.
   // Passing screenSize switches the embed out of that mode and it draws its own bezel and drawers.
   if (scale !== 1) url.searchParams.set("screen_scale", String(scale));
+  // The embed pauses itself when scrolled or tabbed out of view and resumes on return (saves battery).
+  url.searchParams.set("auto_pause", "true");
   return url.toString();
 }
 
@@ -56,14 +87,25 @@ export class InfiniteMacMachine implements Machine {
   #onMessage: ((e: MessageEvent) => void) | undefined;
   #engine: InfiniteMacEngine;
   #spec: SystemSpec;
+  #options: InfiniteMacOptions;
 
-  constructor(spec: SystemSpec) {
+  constructor(spec: SystemSpec, options: InfiniteMacOptions = {}) {
     if (spec.engine.kind !== "infinite-mac") throw new Error(`${spec.id} is not an Infinite Mac system`);
     this.#spec = spec;
     this.#engine = spec.engine;
+    this.#options = options;
   }
 
   boot({ container, viewport, onProgress, onPhase, onStop, signal }: BootOptions): Promise<void> {
+    const {
+      softTimeoutMs = SOFT_TIMEOUT_MS,
+      hardTimeoutMs = HARD_TIMEOUT_MS,
+      isOnline = () => navigator.onLine,
+      probe = defaultProbe,
+    } = this.#options;
+    // Fail before building anything: nothing here can work without a connection.
+    if (!isOnline()) return Promise.reject(new Error(OFFLINE_MESSAGE));
+
     const { width, height } = this.#engine.screen;
     const scale = integerScale(this.#engine.screen, viewport ?? { width, height });
     const iframe = document.createElement("iframe");
@@ -87,16 +129,39 @@ export class InfiniteMacMachine implements Machine {
     onProgress(0.1, "Contacting Infinite Mac");
 
     return new Promise<void>((resolve, reject) => {
-      const timer = window.setTimeout(
-        () => reject(new Error("The emulator did not finish loading in time.")),
-        LOAD_TIMEOUT_MS,
-      );
       let loaded = false;
-      const done = () => window.clearTimeout(timer);
+      let slow = false;
+      let over = false;
+      const probeAbort = new AbortController();
+      const fail = (error: Error) => {
+        settle();
+        reject(error);
+      };
+      const hardTimer = window.setTimeout(() => fail(new Error(HARD_TIMEOUT_MESSAGE)), hardTimeoutMs);
+      const softTimer = window.setTimeout(() => {
+        slow = true;
+        onProgress(0.4, SLOW_LABEL);
+      }, softTimeoutMs);
+      const onOffline = () => {
+        if (!loaded) fail(new Error(OFFLINE_MESSAGE));
+      };
+      window.addEventListener("offline", onOffline);
+      // Stop watching for boot problems; a running machine reports its own errors through onStop.
+      const settle = () => {
+        over = true;
+        window.clearTimeout(hardTimer);
+        window.clearTimeout(softTimer);
+        window.removeEventListener("offline", onOffline);
+        probeAbort.abort();
+      };
+      // In parallel with the frame, so a slow probe never delays a working boot.
+      probe(INFINITE_MAC_ORIGIN, probeAbort.signal).catch(() => {
+        if (!loaded && !probeAbort.signal.aborted) fail(new Error(UNREACHABLE_MESSAGE));
+      });
       signal?.addEventListener(
         "abort",
         () => {
-          done();
+          settle();
           reject(new DOMException("Boot cancelled", "AbortError"));
         },
         { once: true },
@@ -107,12 +172,12 @@ export class InfiniteMacMachine implements Machine {
         if (!msg) return;
         if (msg.type === "emulator_loaded") {
           loaded = true;
-          done();
+          settle();
           onPhase?.("running");
           onProgress(1, "Running");
           resolve();
         } else if (msg.type === "emulator_error") {
-          done();
+          settle();
           if (loaded) onStop?.({ kind: "error", message: msg.error });
           else reject(new Error(msg.error));
         } else if (msg.type === "emulator_exited" && loaded) {
@@ -124,8 +189,10 @@ export class InfiniteMacMachine implements Machine {
       iframe.addEventListener(
         "load",
         () => {
+          // A failure page loading into the frame must not put the boot screen back after an error.
+          if (over) return;
           onPhase?.("code-loaded");
-          onProgress(0.4, "Loading emulator and disks");
+          if (!slow) onProgress(0.4, "Loading emulator and disks");
         },
         { once: true },
       );

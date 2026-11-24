@@ -24,6 +24,10 @@ describe("buildEmbedUrl", () => {
     expect(new URL(buildEmbedUrl(mac, 2)).searchParams.has("screenSize")).toBe(false);
   });
 
+  it("lets the embed pause itself when it is out of view", () => {
+    expect(new URL(buildEmbedUrl(mac)).searchParams.get("auto_pause")).toBe("true");
+  });
+
   it("adds screen_scale only when scaling", () => {
     expect(new URL(buildEmbedUrl(mac, 1)).searchParams.has("screen_scale")).toBe(false);
     expect(new URL(buildEmbedUrl(mac, 2)).searchParams.get("screen_scale")).toBe("2");

@@ -95,6 +95,8 @@ export function Stage({
     then(clickedAt);
   };
   const [captured, setCaptured] = useState(false);
+  const restartNow = () =>
+    setRestart({ id: spec.id, count: (restarted?.count ?? 0) + 1, at: performance.now() });
 
   const capture = (on: boolean) => {
     machineRef.current?.setInputCaptured(on);
@@ -166,12 +168,7 @@ export function Stage({
             Release
           </button>
         )}
-        <button
-          type="button"
-          onClick={() =>
-            setRestart({ id: spec.id, count: (restarted?.count ?? 0) + 1, at: performance.now() })
-          }
-        >
+        <button type="button" onClick={restartNow}>
           Restart
         </button>
         <button type="button" onClick={fullscreen}>
@@ -188,6 +185,7 @@ export function Stage({
           userImage={userImage}
           state={state}
           startedAt={restarted ? restarted.at : startedAt}
+          onRestart={restartNow}
           onMachine={(m) => {
             machineRef.current = m;
             if (!m) setCaptured(false);

@@ -23,6 +23,10 @@ describe("Content Security Policy", () => {
     expect(directive("base-uri")).toBe("base-uri 'none'");
   });
 
+  it("lets the page probe Infinite Mac and nothing else", () => {
+    expect(directive("connect-src")).toBe("connect-src 'self' https://infinitemac.org");
+  });
+
   it("has no wildcard sources", () => {
     expect(csp).not.toMatch(/(^|\s)\*(\s|;|$)/);
     expect(csp).not.toMatch(/https?:(\s|;|$)/);

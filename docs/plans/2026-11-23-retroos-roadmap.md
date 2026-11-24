@@ -110,10 +110,13 @@ Groundwork the later milestones rely on.
 - **10.3 Infinite Mac health and fallback:** a soft timeout ("still loading, Infinite Mac is busy") at 20 s and
   a hard one at 5 min; detect being offline; if Infinite Mac is unreachable, say so plainly and offer the
   recorded boot video (from M12). (M)
+  Status: soft/hard timeouts, offline and unreachable (HEAD probe of /embed) are done; the recorded boot-video
+  fallback is pending M12, which doesn't exist yet.
 - **10.4 Watchdog:** if v86's instruction counter stops moving while the machine should be running, offer
-  "This machine seems frozen: Restart". (S)
+  "This machine seems frozen: Restart". (S) Done: sampled every 2 s, frozen after 10 s; idle FreeDOS and
+  KolibriOS keep the counter moving (HLT plus timer interrupts), so they don't trip it.
 - **10.5 Pause in the background:** pause v86 when the tab is hidden and resume on return; use the embed's
-  `auto_pause`. Saves laptop battery. (S)
+  `auto_pause`. Saves laptop battery. (S) Done (PCs: pause on `visibilitychange`; Macs: `auto_pause=true`).
 - **10.6 Versioned storage formats:** a schema version in the JSON stored next to each disk and state, with
   migrations, so a future update never loses a visitor's disk or saved machine. (S)
 - **10.7 Security headers:** a Content Security Policy that only allows our own scripts, frames from

@@ -174,6 +174,10 @@ export class V86Machine implements Machine {
     void this.#emulator?.run();
   }
 
+  progressCounter(): number {
+    return this.#emulator?.get_instruction_counter() ?? 0;
+  }
+
   saveState(): Promise<ArrayBuffer> {
     if (!this.#emulator) return Promise.reject(new Error("Machine is not running"));
     return this.#emulator.save_state();
