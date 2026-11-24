@@ -75,7 +75,13 @@ export class InfiniteMacMachine implements Machine {
     iframe.allow = "cross-origin-isolated; autoplay; fullscreen";
     // Least privilege for the framed site: it runs its own scripts in its own origin, may lock the pointer,
     // download files a visitor exports and open links in new tabs, but can't navigate our page or submit forms.
-    iframe.sandbox.add("allow-scripts", "allow-same-origin", "allow-pointer-lock", "allow-downloads", "allow-popups");
+    iframe.sandbox.add(
+      "allow-scripts",
+      "allow-same-origin",
+      "allow-pointer-lock",
+      "allow-downloads",
+      "allow-popups",
+    );
     iframe.className = "machine-frame";
     this.#iframe = iframe;
     onProgress(0.1, "Contacting Infinite Mac");

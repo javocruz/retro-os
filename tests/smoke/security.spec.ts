@@ -27,7 +27,9 @@ test("the policy really blocks injected inline script, and the watcher reports i
   });
   expect(ran).toBe(false);
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __cspViolations: string[] }).__cspViolations.length))
+    .poll(() =>
+      page.evaluate(() => (window as unknown as { __cspViolations: string[] }).__cspViolations.length),
+    )
     .toBeGreaterThan(0);
   void problems; // the console error is expected here; this test only checks that blocking works
 });

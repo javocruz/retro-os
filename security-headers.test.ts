@@ -47,3 +47,12 @@ describe("headers", () => {
     for (const name of Object.keys(securityHeaders)) expect(file).toContain(`  ${name}: `);
   });
 });
+
+describe("caching rules", () => {
+  it("makes hashed assets immutable and keeps the page and service worker fresh", () => {
+    const file = pagesHeadersFile();
+    expect(file).toContain("/assets/*\n  Cache-Control: public, max-age=31536000, immutable");
+    expect(file).toContain("/sw.js\n  Cache-Control: no-cache");
+    expect(file).toContain("/index.html\n  Cache-Control: no-cache");
+  });
+});

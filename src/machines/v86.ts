@@ -1,5 +1,6 @@
 import type { Event as V86Event, V86, V86Image, V86Options } from "v86";
 import { TextScreenWatcher, type BootPhase } from "../perf/boot-timeline";
+import { instantiateFrom, v86Module } from "./v86-wasm";
 import type { BootOptions, Machine, MachineCapabilities, SystemSpec, V86Engine } from "./types";
 
 /**
@@ -17,7 +18,7 @@ const VGA_BIOS_URL = "/emulators/v86/vgabios.bin";
 export function v86Options(
   engine: V86Engine,
   disk: V86Image | undefined,
-  extra: Pick<V86Options, "wasm_path" | "screen_container" | "initial_state">,
+  extra: Pick<V86Options, "wasm_fn" | "wasm_path" | "screen_container" | "initial_state">,
 ): V86Options {
   const options: V86Options = {
     ...extra,
@@ -46,6 +47,43 @@ export function chooseDisk(engine: V86Engine, userImage: File | undefined): V86I
   return undefined;
 }
 
+/** v86's code (a separate chunk) and the URL of its WebAssembly, loaded once and shared by every boot. */
+let code: Promise<{ V86: typeof V86; wasmUrl: string }> | undefined;
+function loadV86Code() {
+  code ??= Promise.all([import("v86"), import("v86/build/v86.wasm?url")])
+    .then(([lib, wasm]) => ({ V86: lib.V86, wasmUrl: wasm.default }))
+    .catch((err: unknown) => {
+      code = undefined;
+      throw err;
+    });
+  return code;
+}
+
+/** Disk images already prefetched this visit; each is downloaded at most once. */
+const prefetched = new Set<string>();
+
+/**
+ * Warm everything a PC needs before Power on (roadmap 9.4): the emulator code, its compiled WebAssembly and
+ * the hosted disk. The disk body is read to the end, so the download completes and lands in the browser's
+ * caches instead of being abandoned half-way. Best effort: failures are ignored here and surface at boot.
+ */
+export async function prefetchPc(engine: V86Engine): Promise<void> {
+  try {
+    const { wasmUrl } = await loadV86Code();
+    const image = engine.image?.url;
+    const disk =
+      image && !prefetched.has(image)
+        ? (prefetched.add(image),
+          fetch(image, { priority: "low" } as RequestInit)
+            .then((r) => r.arrayBuffer())
+            .catch(() => prefetched.delete(image))) // let a later linger try again
+        : undefined;
+    await Promise.all([v86Module(wasmUrl), disk]);
+  } catch {
+    // Boot will retry and report.
+  }
+}
+
 export class V86Machine implements Machine {
   readonly capabilities: MachineCapabilities = { saveState: true, volume: false, absoluteMouse: false };
   #emulator: V86 | undefined;
@@ -72,10 +110,9 @@ export class V86Machine implements Machine {
     if (!disk) throw new Error(`${this.#spec.name} needs a disk image from your computer.`);
 
     onProgress(0.05, "Loading the PC emulator");
-    const [{ V86: V86Ctor }, { default: wasmUrl }] = await Promise.all([
-      import("v86"),
-      import("v86/build/v86.wasm?url"),
-    ]);
+    const { V86: V86Ctor, wasmUrl } = await loadV86Code();
+    // Compile (or reuse) the WebAssembly before v86 starts, so a failed download fails this boot visibly.
+    const wasmModule = await v86Module(wasmUrl);
     signal?.throwIfAborted();
     onPhase?.("code-loaded");
 
@@ -93,7 +130,10 @@ export class V86Machine implements Machine {
 
     const emulator = new V86Ctor(
       v86Options(this.#engine, disk, {
-        wasm_path: wasmUrl,
+        // Instantiate from the module compiled once per visit, instead of v86 fetching the file every boot.
+        // (v86 then doesn't keep its own copy of the bytes; only its zstd worker for chunked .zst disks
+        // would need them, and RetroOS uses no such disks.)
+        wasm_fn: instantiateFrom(wasmModule),
         screen_container: screen,
         initial_state: state ? { buffer: state } : undefined,
       }),

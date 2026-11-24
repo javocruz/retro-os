@@ -80,18 +80,24 @@ Groundwork the later milestones rely on.
   offline after one visit. Watch: cached responses must keep COOP/COEP-compatible headers. (M)
 - **9.4 Prefetch on intent:** selecting a PC card preloads libv86, the WASM and its disk; selecting a Mac card
   adds a `preconnect` to infinitemac.org. Respect Save-Data and slow connections (`navigator.connection`). (S)
-- **9.5 Instant boot from prebuilt snapshots (HANDBOOK 6.4):** a build step boots FreeDOS and KolibriOS to their
-  desktop in headless Chromium, saves the state, compresses it with zstd (v86 decompresses `.zst` itself) and
-  ships it. First Power on restores in about 150 ms, labelled as such, with a "Cold boot" option that shows the
-  real boot. Snapshots are tied to the v86 version, and CI rebuilds them when it changes. (M)
-- **9.6 Smaller saved states:** compress OPFS states with the browser's native `CompressionStream`; keep it only
-  if the measured save and resume time stays within budget. (S)
-- **9.7 Spike: run v86 off the main thread** (Web Worker + OffscreenCanvas), so a busy guest can't make the
-  launcher stutter. Go/no-go after two days; v86 doesn't support this officially, so the spike might say no. (M)
+- **9.5 Instant boot from prebuilt snapshots: deferred, by measurement.** The free systems already reach a
+  usable screen fast (FreeDOS prompt ~1.3 s from the click, KolibriOS running in ~0.3 s), and a snapshot would
+  add a multi-megabyte download and a rebuild on every v86 upgrade to save about a second. Returning visitors
+  already resume from their own saved state in ~150 ms. Revisit if a heavier free system joins the roster.
+- **9.6 Smaller saved states: deferred.** States are 24 MB at most today; compression would cost save time to
+  save space nobody has run short of. Revisit with the storage manager (10.1).
+- **9.7 Spike: v86 off the main thread: deferred** until profiling shows launcher jank while a guest runs;
+  v86 has no supported worker mode, so this is research, not a feature.
 - **9.8 Budgets in CI:** launcher JS ≤ 90 KB gzip, total first-visit bytes per free PC ≤ 2.6 MB, and
   boot-to-prompt within the targets above, with headroom for CI machines. (S)
-- **Done when:** the targets table is met and enforced in CI, and a second visit boots a free PC with zero
-  network requests.
+- **Done when:** the WebAssembly downloads once per visit, selecting a PC prefetches it, a PC that booted
+  once works offline (tested in Chromium and Firefox), and size budgets fail CI.
+- **Built:** 9.2, 9.3, 9.4 in full. 9.1's caching rules are in `_headers`, but whether Cloudflare compresses
+  `application/wasm` is only checkable after the first deploy (M13); until then the 420 KB WASM budget assumes
+  it does. 9.3 uses stale-while-revalidate (not cache-first) for emulator files and free images, so a fixed
+  file can still be updated; a release replaces the app cache only once old tabs close. 9.8 covers size
+  budgets (launcher JS 81 KB, CSS 3 KB, v86 code 89 KB, WASM 374 KB, all gzip); the first-visit-bytes and
+  boot-time budgets are not built yet.
 
 ## M10 Robustness (M-L)
 

@@ -1,6 +1,6 @@
 # Commands agents (and you) run. AGENTS.md points here.
 # Auto-detects Python (pyproject.toml) and JS/TS (package.json); edit freely.
-.PHONY: dev test check fmt lint typecheck smoke screenshots eval verify-clean images
+.PHONY: dev test check fmt lint typecheck smoke screenshots eval verify-clean images budgets
 .DEFAULT_GOAL := dev
 
 # Freely licensed test systems (GPL) served from public/free-images/ (gitignored). Downloaded from v86's
@@ -92,3 +92,8 @@ verify-clean:
 	@d=$$(mktemp -d) && git clone -q . "$$d/app" && cd "$$d/app" && \
 	if [ -f package.json ]; then pnpm install --frozen-lockfile --silent && $(MAKE) -s check && pnpm -s run --if-present build; \
 	else $(MAKE) -s check; fi && echo "verify-clean passed (temp copy in $$d)"
+
+# Size budgets for the production build (scripts/check-budgets.mjs). Builds first.
+budgets:
+	pnpm -s build >/dev/null
+	pnpm -s exec node scripts/check-budgets.mjs

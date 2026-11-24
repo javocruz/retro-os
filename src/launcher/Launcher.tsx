@@ -7,6 +7,7 @@ import { capabilityRows, detectCapabilities, verdict } from "../platform/capabil
 import { AboutContent, Dialog, LegalContent } from "./Dialogs";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { playCrt, setSoundEnabled, soundEnabled } from "./sound";
+import { LINGER_MS, prefetchFor } from "./prefetch";
 import { Stage } from "./Stage";
 import { SystemPanel, type ByoState } from "./SystemPanel";
 import { Timeline } from "./Timeline";
@@ -48,6 +49,15 @@ export function Launcher() {
 
   const selected = SYSTEMS_BY_ID.get(selectedId)!;
   const powered = poweredId ? SYSTEMS_BY_ID.get(poweredId) : undefined;
+
+  // Prefetch what the selected system will need, once the selection rests on it.
+  useEffect(() => {
+    const spec = SYSTEMS_BY_ID.get(selectedId);
+    // Not while a machine runs: Power on (or a switch) already loads what it needs.
+    if (!spec || poweredId || health.level === "blocked" || spec.distribution === "bring-your-own") return;
+    const timer = window.setTimeout(() => prefetchFor(spec), LINGER_MS);
+    return () => window.clearTimeout(timer);
+  }, [selectedId, poweredId, health.level]);
 
   // Deep links select a system; they never boot it (a Mac needs a real click, see docs/RESEARCH.md).
   useEffect(() => {
