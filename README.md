@@ -1,4 +1,4 @@
-# RetroOS
+# TestOS
 
 Pick an era on a 1984 → 2009 timeline and the real operating system from that era boots in your browser:
 classic Mac OS and NeXTSTEP through [Infinite Mac](https://infinitemac.org)'s embed, PCs through

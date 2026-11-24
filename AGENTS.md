@@ -1,6 +1,6 @@
 # Project
 
-RetroOS: a browser launcher that boots the real pre-2010 operating systems (classic Mac OS, Windows 9x, NeXTSTEP)
+TestOS: a browser launcher that boots the real pre-2010 operating systems (classic Mac OS, Windows 9x, NeXTSTEP)
 inside WebAssembly emulators, and lets people move between eras. HANDBOOK.md is the full brief; read the section
 you need before working on an area.
 
@@ -31,6 +31,9 @@ you need before working on an area.
 - Never commit disk images or ROMs, and never download Apple ROMs or Apple/Microsoft disk images. Testing uses
   freely licensed systems (FreeDOS, small Linux builds) until the owner supplies their own images.
 - No Apple/Microsoft trademarks or logos in our own launcher branding (HANDBOOK 5).
+- The product is TestOS (renamed from RetroOS). Internal identifiers keep the `retroos` prefix on purpose:
+  service-worker cache names, `retroos:boot:*` timing marks and the `retro-os:sound` storage key. Renaming them
+  would orphan visitors' offline caches and settings.
 - Every page is served cross-origin isolated (COOP/COEP in vite.config.ts and public/_headers).
 - Macs and NeXT run through Infinite Mac's public embed (src/machines/infinite-mac.ts); PCs run on v86
   (src/machines/v86.ts). Both sit behind the `Machine` interface in src/machines/types.ts.

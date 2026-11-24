@@ -132,7 +132,7 @@ export class V86Machine implements Machine {
       v86Options(this.#engine, disk, {
         // Instantiate from the module compiled once per visit, instead of v86 fetching the file every boot.
         // (v86 then doesn't keep its own copy of the bytes; only its zstd worker for chunked .zst disks
-        // would need them, and RetroOS uses no such disks.)
+        // would need them, and TestOS uses no such disks.)
         wasm_fn: instantiateFrom(wasmModule),
         screen_container: screen,
         initial_state: state ? { buffer: state } : undefined,

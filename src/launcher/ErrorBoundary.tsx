@@ -41,7 +41,7 @@ export class ErrorBoundary extends Component<
     return (
       <div className="crash" role="alert">
         <p className="crash-title">Something went wrong in {this.props.label}.</p>
-        <p>The rest of RetroOS still works; you can pick another era on the timeline.</p>
+        <p>The rest of TestOS still works; you can pick another era on the timeline.</p>
         <button type="button" className="power" onClick={this.reset}>
           {this.props.action}
         </button>

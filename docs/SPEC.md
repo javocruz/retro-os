@@ -59,4 +59,4 @@ Status as of 2026-11-23 (overnight build); "verified" means an automated test ch
 
 ## Open questions
 
-- Domain for RetroOS (the name is chosen; similar hobby-project names exist).
+- Domain for TestOS (the name is chosen).
