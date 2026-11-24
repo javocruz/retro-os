@@ -25,7 +25,7 @@ full, corrupt state, frozen guest, wrong file) ends in a clear, recoverable mess
 - Roadmap M10 section has status lines for 10.1 to 10.7 (uncommitted, see below).
 - Proof so far: `make check` passes (160 unit tests, 18 files); `make budgets` passes (launcher JS 85.7 of 90 KB:
   close to the limit). Workers reported `make smoke` 37 passed / 2 skipped (EMBED) and the three new specs green
-  in Chromium, Firefox and WebKit. A full `ALL_BROWSERS=1` smoke run was started but its result was not read.
+  in Chromium, Firefox and WebKit. A full `ALL_BROWSERS=1` smoke run: 101 passed, 15 skipped, 1 failed in WebKit (item 10).
 
 ## In progress
 
@@ -52,10 +52,15 @@ The `reviewer` subagent reviewed the branch. Fix these before opening the PR (de
 8. **`.iso` without CD001**: message says it isn't an ISO 9660 CD image (UDF/HFS-only discs aren't supported),
    not "damaged".
 9. Minor: move focus to the frozen-machine prompt when it appears.
+10. **WebKit smoke failure:** the full `ALL_BROWSERS=1` run gave 101 passed, 15 skipped, 1 failed:
+    `[webkit] tests/smoke/storage.spec.ts:84` "a full browser says so, and the disk image still boots this
+    visit". It was never run in WebKit by its worker. Reproduce with
+    `ALL_BROWSERS=1 pnpm exec playwright test tests/smoke/storage.spec.ts --project=webkit` and fix (or skip
+    in WebKit with a stated reason, e.g. if WebKit's ephemeral test context refuses OPFS).
 
 ## Next steps
 
-1. Brief one `worker` with items 1 to 9 above (files named there; definition of done: unit + smoke tests for
+1. Brief one `worker` with items 1 to 10 above (files named there; definition of done: unit + smoke tests for
    1, 2, 3, 5, 6; `make fmt`, `make check`, `make smoke`, `ALL_BROWSERS=1 pnpm exec playwright test tests/smoke`).
 2. Review its diff; run the `reviewer` subagent again on the fixes.
 3. Push `feat/m10-robustness`, open the PR to `main`, check CI, bind it with the ccd_pr tools.
