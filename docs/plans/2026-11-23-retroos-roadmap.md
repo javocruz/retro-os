@@ -107,6 +107,8 @@ Groundwork the later milestones rely on.
 - **10.2 Deeper disk checks:** read the partition table (MBR signature 0x55AA). Recognise VHD, VDI and VMDK
   headers and explain how to convert them; recognise an ISO (`CD001`) and offer to boot it as a CD-ROM, which
   lets visitors install Windows in the browser from their own install CD (slow, but real). (M)
+  Status: done (`src/storage/disk-format.ts`; ISOs boot in v86's cdrom drive, metadata v2 carries `media`).
+  Next: installing an OS onto a blank hard disk from an ISO (needs a blank-disk creator and a hdd+cdrom boot).
 - **10.3 Infinite Mac health and fallback:** a soft timeout ("still loading, Infinite Mac is busy") at 20 s and
   a hard one at 5 min; detect being offline; if Infinite Mac is unreachable, say so plainly and offer the
   recorded boot video (from M12). (M)

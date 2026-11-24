@@ -21,6 +21,12 @@ describe("stateFingerprint", () => {
     expect(base).toContain(`v86@${V86_VERSION}`);
   });
 
+  it("tells a CD image from a hard disk with the same identity, and leaves hard-disk fingerprints alone", () => {
+    const base = stateFingerprint(win98, image);
+    expect(stateFingerprint(win98, { ...image, media: "hdd" })).toBe(base);
+    expect(stateFingerprint(win98, { ...image, media: "cdrom" })).not.toBe(base);
+  });
+
   it("uses the hosted image for free systems", () => {
     expect(stateFingerprint(freedos)).toContain("hosted:/free-images/freedos722.img");
   });

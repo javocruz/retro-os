@@ -42,6 +42,8 @@ export type BootOptions = {
   state?: ArrayBuffer;
   /** Disk image the visitor chose from their own computer (bring-your-own systems). */
   userImage?: File;
+  /** Which drive `userImage` goes in; an ISO is a CD-ROM. Defaults to the system's own drive. */
+  userImageMedia?: "hdd" | "cdrom";
   signal?: AbortSignal;
 };
 

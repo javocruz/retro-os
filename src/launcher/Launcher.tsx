@@ -11,7 +11,7 @@ import { playCrt, setSoundEnabled, soundEnabled } from "./sound";
 import { LINGER_MS, prefetchFor } from "./prefetch";
 import { Stage } from "./Stage";
 import { StorageContent } from "./StorageContent";
-import { SystemPanel, type ByoState } from "./SystemPanel";
+import { SystemPanel, type ByoState, type PickedImage } from "./SystemPanel";
 import { Timeline } from "./Timeline";
 import { neighbour, systemFromSearch } from "./timeline-layout";
 
@@ -97,7 +97,13 @@ export function Launcher() {
           [id]:
             b[id] ??
             (found
-              ? { kind: "ready", file: found.file, meta: found.meta, persisted: true }
+              ? {
+                  kind: "ready",
+                  file: found.file,
+                  media: found.meta.media,
+                  meta: found.meta,
+                  persisted: true,
+                }
               : { kind: "none" }),
         })),
       )
@@ -171,6 +177,10 @@ export function Launcher() {
     const state = byo[id];
     return state?.kind === "ready" ? state.file : undefined;
   };
+  const userMediaFor = (id: string) => {
+    const state = byo[id];
+    return state?.kind === "ready" ? state.media : undefined;
+  };
 
   const canBoot = useCallback(
     (id: string) => SYSTEMS_BY_ID.get(id)?.distribution !== "bring-your-own" || byo[id]?.kind === "ready",
@@ -223,29 +233,32 @@ export function Launcher() {
     void powerOn(neighbour(poweredId, dir).id, clickedAt);
   };
 
-  const pickImage = async (file: File) => {
+  const pickImage = async (file: File, { media, warning }: PickedImage) => {
     const id = selectedId;
     if (!store) {
-      setByo((b) => ({ ...b, [id]: { kind: "ready", file, persisted: false } }));
+      setByo((b) => ({ ...b, [id]: { kind: "ready", file, media, warning, persisted: false } }));
       return;
     }
     const estimate = await getEstimate();
     if (shortfall(estimate, file.size) > 0) {
       // Don't start a copy that can't finish: boot from the file in memory this visit instead.
       const note = `Not enough space to keep it: it needs ${formatBytes(file.size)} and this browser has ${formatBytes(freeBytes(estimate) ?? 0)} free. Free some space under Storage, or pick it again next visit.`;
-      setByo((b) => ({ ...b, [id]: { kind: "ready", file, persisted: false, note } }));
+      setByo((b) => ({ ...b, [id]: { kind: "ready", file, media, warning, persisted: false, note } }));
       return;
     }
     setByo((b) => ({ ...b, [id]: { kind: "saving", name: file.name } }));
     try {
-      const meta = await store.save(id, file);
+      const meta = await store.save(id, file, media);
       requestPersistence();
       const saved = await store.get(id);
-      setByo((b) => ({ ...b, [id]: { kind: "ready", file: saved?.file ?? file, meta, persisted: true } }));
+      setByo((b) => ({
+        ...b,
+        [id]: { kind: "ready", file: saved?.file ?? file, media, warning, meta, persisted: true },
+      }));
     } catch (err) {
       // Storage full or blocked: still let them boot this visit.
       console.warn("Could not keep the disk image", err);
-      setByo((b) => ({ ...b, [id]: { kind: "ready", file, persisted: false } }));
+      setByo((b) => ({ ...b, [id]: { kind: "ready", file, media, warning, persisted: false } }));
     }
   };
 
@@ -309,6 +322,7 @@ export function Launcher() {
             <Stage
               spec={powered}
               userImage={userImageFor(powered.id)}
+              userImageMedia={userMediaFor(powered.id)}
               initialState={bootState?.id === powered.id ? bootState.state : undefined}
               startedAt={bootStartedAt}
               notice={saveNotice}
@@ -336,7 +350,7 @@ export function Launcher() {
                 saveNotice={saveNotice}
                 onStartFresh={() => void startFresh(selected.id)}
                 onPowerOn={() => void powerOn(selected.id)}
-                onPickImage={(f) => void pickImage(f)}
+                onPickImage={(f, picked) => void pickImage(f, picked)}
                 onForgetImage={() => void forgetImage()}
               />
             </ErrorBoundary>

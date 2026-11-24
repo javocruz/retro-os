@@ -32,6 +32,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 export function Stage({
   spec,
   userImage,
+  userImageMedia,
   initialState,
   startedAt,
   notice,
@@ -43,6 +44,7 @@ export function Stage({
 }: {
   spec: SystemSpec;
   userImage?: File;
+  userImageMedia?: "hdd" | "cdrom";
   /** Resume from this state on the first boot; Restart always cold-boots. */
   initialState?: ArrayBuffer;
   /** When the visitor clicked Power on (performance.now()), for the boot timeline. */
@@ -183,6 +185,7 @@ export function Stage({
           key={`${spec.id}:${bootNonce}`}
           spec={spec}
           userImage={userImage}
+          userImageMedia={userImageMedia}
           state={state}
           startedAt={restarted ? restarted.at : startedAt}
           onRestart={restartNow}

@@ -16,6 +16,19 @@ describe("checkImage", () => {
     expect(checkImage({ name: "a.img", size: 300 * MB + 3 }).ok).toBe(false);
     expect(checkImage({ name: "a.img", size: 512 }).ok).toBe(false);
   });
+
+  it("lets an ISO be small, but only in whole 2048-byte sectors and at least 32 KiB", () => {
+    expect(checkImage({ name: "a.iso", size: 64 * 1024 }, "iso")).toEqual({ ok: true });
+    expect(checkImage({ name: "a.iso", size: 16 * 1024 }, "iso").ok).toBe(false);
+    expect(checkImage({ name: "a.iso", size: 64 * 1024 + 512 }, "iso").ok).toBe(false);
+    expect(checkImage({ name: "a.zip", size: 64 * 1024 }, "iso").ok).toBe(false);
+  });
+
+  it("accepts a fixed VHD at disk size, and leaves converted formats to the converter", () => {
+    expect(checkImage({ name: "a.vhd", size: 4 * MB + 512 }, "vhd-fixed")).toEqual({ ok: true });
+    expect(checkImage({ name: "a.vdi", size: 12345 }, "vdi")).toEqual({ ok: true });
+    expect(checkImage({ name: "a.vdi", size: 0 }, "vdi").ok).toBe(false);
+  });
 });
 
 describe("ImageStore", () => {
@@ -62,9 +75,10 @@ describe("ImageStore", () => {
     files.set(metaKey("windows-98"), new TextEncoder().encode(JSON.stringify(v0)));
 
     const got = await store.get("windows-98");
-    expect(got?.meta).toMatchObject({ v: 1, lastUsedAt: v0.savedAt });
+    expect(got?.meta).toMatchObject({ v: 2, media: "hdd", lastUsedAt: v0.savedAt });
     expect(JSON.parse(new TextDecoder().decode(files.get(metaKey("windows-98"))))).toMatchObject({
-      v: 1,
+      v: 2,
+      media: "hdd",
       lastUsedAt: v0.savedAt,
     });
   });

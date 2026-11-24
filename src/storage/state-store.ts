@@ -42,12 +42,13 @@ export const migrateStateMeta = (raw: unknown) => migrateMeta<SavedState>(raw, S
 /** Identity of everything a state depends on. Pure, so it is unit-tested. */
 export function stateFingerprint(
   spec: SystemSpec,
-  image?: Pick<StoredImage, "name" | "size" | "savedAt">,
+  image?: Pick<StoredImage, "name" | "size" | "savedAt"> & Partial<Pick<StoredImage, "media">>,
 ): string {
   if (spec.engine.kind !== "v86") throw new Error(`${spec.id} cannot save its state`);
   const { memoryMb, vgaMemoryMb, drive } = spec.engine;
+  // Media is appended only for CDs, so states saved with hard-disk images keep matching.
   const disk = image
-    ? `own:${image.name}:${image.size}:${image.savedAt}`
+    ? `own:${image.name}:${image.size}:${image.savedAt}${image.media === "cdrom" ? ":cdrom" : ""}`
     : `hosted:${spec.engine.image?.url}:${spec.engine.image?.size}`;
   return [spec.id, `v86@${V86_VERSION}`, `mem:${memoryMb}/${vgaMemoryMb}`, drive, disk].join("|");
 }

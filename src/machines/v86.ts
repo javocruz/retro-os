@@ -1,4 +1,4 @@
-import type { Event as V86Event, V86, V86Image, V86Options } from "v86";
+import type { BootOrder, Event as V86Event, V86, V86Image, V86Options } from "v86";
 import { TextScreenWatcher, type BootPhase } from "../perf/boot-timeline";
 import { instantiateFrom, v86Module } from "./v86-wasm";
 import type { BootOptions, Machine, MachineCapabilities, SystemSpec, V86Engine } from "./types";
@@ -19,6 +19,7 @@ export function v86Options(
   engine: V86Engine,
   disk: V86Image | undefined,
   extra: Pick<V86Options, "wasm_fn" | "wasm_path" | "screen_container" | "initial_state">,
+  media: "hdd" | "cdrom" = "hdd",
 ): V86Options {
   const options: V86Options = {
     ...extra,
@@ -32,7 +33,15 @@ export function v86Options(
     disable_keyboard: false,
     disable_mouse: false,
   };
-  if (disk) options[engine.drive] = disk;
+  if (disk && media === "cdrom") {
+    options.cdrom = disk;
+    // CD first. v86 only picks this order by itself when no disk is attached; naming it keeps a CD booting
+    // whatever else gets attached later. (0x123 = CD, hard disk, floppy; the enum is type-only here, so the
+    // number is spelled out to avoid importing v86's code before it is needed.)
+    options.boot_order = 0x123 as BootOrder;
+  } else if (disk) {
+    options[engine.drive] = disk;
+  }
   return options;
 }
 
@@ -105,7 +114,15 @@ export class V86Machine implements Machine {
     this.#engine = spec.engine;
   }
 
-  async boot({ container, onProgress, onPhase, state, userImage, signal }: BootOptions): Promise<void> {
+  async boot({
+    container,
+    onProgress,
+    onPhase,
+    state,
+    userImage,
+    userImageMedia,
+    signal,
+  }: BootOptions): Promise<void> {
     const disk = chooseDisk(this.#engine, userImage);
     if (!disk) throw new Error(`${this.#spec.name} needs a disk image from your computer.`);
 
@@ -129,14 +146,19 @@ export class V86Machine implements Machine {
     this.#screen = screen;
 
     const emulator = new V86Ctor(
-      v86Options(this.#engine, disk, {
-        // Instantiate from the module compiled once per visit, instead of v86 fetching the file every boot.
-        // (v86 then doesn't keep its own copy of the bytes; only its zstd worker for chunked .zst disks
-        // would need them, and TestOS uses no such disks.)
-        wasm_fn: instantiateFrom(wasmModule),
-        screen_container: screen,
-        initial_state: state ? { buffer: state } : undefined,
-      }),
+      v86Options(
+        this.#engine,
+        disk,
+        {
+          // Instantiate from the module compiled once per visit, instead of v86 fetching the file every boot.
+          // (v86 then doesn't keep its own copy of the bytes; only its zstd worker for chunked .zst disks
+          // would need them, and TestOS uses no such disks.)
+          wasm_fn: instantiateFrom(wasmModule),
+          screen_container: screen,
+          initial_state: state ? { buffer: state } : undefined,
+        },
+        userImage ? userImageMedia : undefined,
+      ),
     );
     this.#emulator = emulator;
     emulator.keyboard_set_enabled(false);

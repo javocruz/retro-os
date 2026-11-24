@@ -4,6 +4,7 @@
  * which v86 reads in slices, so even large images never have to fit in memory.
  */
 
+import type { DiskFormat, DiskMedia } from "./disk-format";
 import { isNumber, isString, migrateMeta, type MigrationStep } from "./migrate";
 import {
   assertNotNewer,
@@ -21,17 +22,23 @@ export type { DirectoryLike } from "./opfs";
 
 export type StoredImage = {
   /** Schema version of this file; see IMAGE_STEPS. */
-  v: 1;
+  v: 2;
   systemId: string;
   name: string;
   size: number;
   savedAt: string;
   /** Last time this image booted a machine; storage cleanup orders by it. */
   lastUsedAt: string;
+  /** Which drive the guest gets it in; an ISO boots as a CD-ROM. */
+  media: DiskMedia;
 };
 
 /** Step `i` upgrades version `i` to `i + 1`; append one to introduce a new version. */
-const IMAGE_STEPS: readonly MigrationStep[] = [(m) => ({ ...m, lastUsedAt: m.savedAt })];
+const IMAGE_STEPS: readonly MigrationStep[] = [
+  (m) => ({ ...m, lastUsedAt: m.savedAt }),
+  // Before ISO support every image was a hard disk.
+  (m) => ({ ...m, media: "hdd" }),
+];
 
 export const migrateImageMeta = (raw: unknown) => migrateMeta<StoredImage>(raw, IMAGE_STEPS, isStoredImage);
 
@@ -39,9 +46,13 @@ export type ImageCheck = { ok: true } | { ok: false; reason: string };
 
 const ARCHIVE = /\.(zip|7z|rar|gz|tgz|xz|bz2|sit|hqx)$/i;
 const MIN_HARD_DISK = 1024 * 1024;
+const MIN_ISO = 32 * 1024;
 
-/** Catch the common wrong picks before we copy hundreds of megabytes. Pure, so it is unit-tested. */
-export function checkImage(file: { name: string; size: number }): ImageCheck {
+/**
+ * Catch the common wrong picks before we copy hundreds of megabytes. Pure, so it is unit-tested. `format` is
+ * what inspectDisk found; containers we convert-or-refuse only get the first two checks.
+ */
+export function checkImage(file: { name: string; size: number }, format: DiskFormat = "raw"): ImageCheck {
   if (file.size === 0) return { ok: false, reason: "That file is empty." };
   if (ARCHIVE.test(file.name)) {
     return {
@@ -49,6 +60,18 @@ export function checkImage(file: { name: string; size: number }): ImageCheck {
       reason: "That looks like an archive. Unpack it first and pick the disk image inside.",
     };
   }
+  if (format === "iso") {
+    // CD sectors are 2048 bytes; the first 16 are reserved, so a real image is at least 32 KiB.
+    if (file.size % 2048 !== 0 || file.size < MIN_ISO) {
+      return {
+        ok: false,
+        reason:
+          "That CD image is damaged or incomplete (its size isn't a whole number of 2048-byte sectors).",
+      };
+    }
+    return { ok: true };
+  }
+  if (format !== "raw" && format !== "vhd-fixed") return { ok: true };
   if (file.size % 512 !== 0) {
     return { ok: false, reason: "Disk images are a whole number of 512-byte sectors; this file isn't one." };
   }
@@ -65,7 +88,7 @@ export class ImageStore {
     this.#root = root;
   }
 
-  async save(systemId: string, file: File): Promise<StoredImage> {
+  async save(systemId: string, file: File, media: DiskMedia = "hdd"): Promise<StoredImage> {
     const dir = await this.#root();
     await assertNotNewer(dir, metaKey(systemId), migrateImageMeta);
     const handle = await dir.getFileHandle(imageKey(systemId), { create: true });
@@ -78,12 +101,13 @@ export class ImageStore {
     }
     const now = new Date().toISOString();
     const meta: StoredImage = {
-      v: 1,
+      v: 2,
       systemId,
       name: file.name,
       size: file.size,
       savedAt: now,
       lastUsedAt: now,
+      media,
     };
     await writeJson(dir, metaKey(systemId), meta);
     return meta;
@@ -133,11 +157,12 @@ export const metaKey = (systemId: string) => `${safeId(systemId)}.json`;
 
 function isStoredImage(o: Record<string, unknown>): o is Record<string, unknown> & StoredImage {
   return (
-    o.v === 1 &&
+    o.v === 2 &&
     isString(o.systemId) &&
     isString(o.name) &&
     isNumber(o.size) &&
     isString(o.savedAt) &&
-    isString(o.lastUsedAt)
+    isString(o.lastUsedAt) &&
+    (o.media === "hdd" || o.media === "cdrom")
   );
 }

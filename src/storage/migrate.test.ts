@@ -7,21 +7,31 @@ const v0Image = { systemId: "windows-98", name: "w98.img", size: 4096, savedAt: 
 const v0State = { systemId: "freedos", fingerprint: "fp", size: 8, savedAt: "2026-11-02T10:00:00.000Z" };
 
 describe("migrateImageMeta", () => {
-  it("upgrades v0 (no version) to v1 with lastUsedAt = savedAt", () => {
+  it("upgrades v0 (no version) to the current version with lastUsedAt = savedAt and a hard disk", () => {
     expect(migrateImageMeta(v0Image)).toEqual({
       kind: "ok",
       migrated: true,
-      meta: { ...v0Image, v: 1, lastUsedAt: v0Image.savedAt },
+      meta: { ...v0Image, v: 2, lastUsedAt: v0Image.savedAt, media: "hdd" },
     });
   });
 
+  it("upgrades v1 to v2 by marking the image as a hard disk", () => {
+    const v1 = { ...v0Image, v: 1, lastUsedAt: "2026-11-05T00:00:00.000Z" };
+    expect(migrateImageMeta(v1)).toEqual({ kind: "ok", migrated: true, meta: { ...v1, v: 2, media: "hdd" } });
+  });
+
+  it("rejects a v2 file with an unknown media", () => {
+    const bad = { ...v0Image, v: 2, lastUsedAt: v0Image.savedAt, media: "tape" };
+    expect(migrateImageMeta(bad)).toEqual({ kind: "invalid" });
+  });
+
   it("leaves current metadata as it is", () => {
-    const current = { ...v0Image, v: 1, lastUsedAt: "2026-11-05T00:00:00.000Z" };
+    const current = { ...v0Image, v: 2, lastUsedAt: "2026-11-05T00:00:00.000Z", media: "cdrom" };
     expect(migrateImageMeta(current)).toEqual({ kind: "ok", migrated: false, meta: current });
   });
 
   it("reports a version from the future instead of reading it", () => {
-    expect(migrateImageMeta({ ...v0Image, v: 2, extra: true })).toEqual({ kind: "newer" });
+    expect(migrateImageMeta({ ...v0Image, v: 3, extra: true })).toEqual({ kind: "newer" });
   });
 
   it("calls garbage invalid", () => {

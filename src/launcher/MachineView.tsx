@@ -24,6 +24,7 @@ export type BootStatus =
 export function MachineView({
   spec,
   userImage,
+  userImageMedia,
   state,
   startedAt,
   onMachine,
@@ -31,6 +32,7 @@ export function MachineView({
 }: {
   spec: SystemSpec;
   userImage?: File;
+  userImageMedia?: "hdd" | "cdrom";
   /** A saved state to resume instead of cold-booting (v86 only). */
   state?: ArrayBuffer;
   /** When the visitor clicked (performance.now()); the boot timeline counts from here. */
@@ -77,6 +79,7 @@ export function MachineView({
         container: host,
         viewport: { width: box.clientWidth, height: box.clientHeight },
         userImage,
+        userImageMedia,
         state,
         signal: abort.signal,
         onProgress: (progress, label) => report({ kind: "booting", progress, label }),
@@ -104,7 +107,7 @@ export function MachineView({
     };
     // startedAt only labels the timeline; a new value must not reboot the machine.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spec, userImage, state]);
+  }, [spec, userImage, userImageMedia, state]);
 
   // Background tabs: PCs burn CPU for nothing, so stop them. (The Infinite Mac embed pauses itself, see
   // buildEmbedUrl's auto_pause; pausing it from here too would race its own resume.)

@@ -86,6 +86,22 @@ describe("v86Options", () => {
   });
 });
 
+describe("v86Options for a CD image", () => {
+  it("puts it in the cdrom drive and boots from the CD first", () => {
+    const iso = { buffer: new ArrayBuffer(4) };
+    const opts = v86Options(pc, iso, { wasm_path: "/v86.wasm" }, "cdrom");
+    expect(opts.cdrom).toBe(iso);
+    expect(opts.hda).toBeUndefined();
+    expect(opts.boot_order).toBe(0x123);
+  });
+
+  it("leaves the boot order alone for hard disks", () => {
+    const opts = v86Options(pc, { url: "/x.img" }, { wasm_path: "/v86.wasm" }, "hdd");
+    expect(opts.cdrom).toBeUndefined();
+    expect(opts.boot_order).toBeUndefined();
+  });
+});
+
 describe("chooseDisk", () => {
   it("prefers the visitor's own image", () => {
     const file = new File([new Uint8Array(4)], "win98.img");
