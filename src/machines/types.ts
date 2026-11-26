@@ -13,6 +13,11 @@ export interface Machine {
   boot(opts: BootOptions): Promise<void>;
   pause(): void;
   resume(): void;
+  /**
+   * A number that keeps growing while the guest runs (v86: instructions executed), so the launcher can tell a
+   * frozen machine from an idle one. Absent when the emulator runs elsewhere (the Infinite Mac frame).
+   */
+  progressCounter?(): number;
   /** Snapshot of the whole machine, when the emulator supports it (v86 does; the embed does not). */
   saveState?(): Promise<ArrayBuffer>;
   /** Keyboard and mouse: capture while focused, release on request. */
@@ -37,6 +42,8 @@ export type BootOptions = {
   state?: ArrayBuffer;
   /** Disk image the visitor chose from their own computer (bring-your-own systems). */
   userImage?: File;
+  /** Which drive `userImage` goes in; an ISO is a CD-ROM. Defaults to the system's own drive. */
+  userImageMedia?: "hdd" | "cdrom";
   signal?: AbortSignal;
 };
 

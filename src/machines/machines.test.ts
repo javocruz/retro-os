@@ -24,6 +24,10 @@ describe("buildEmbedUrl", () => {
     expect(new URL(buildEmbedUrl(mac, 2)).searchParams.has("screenSize")).toBe(false);
   });
 
+  it("lets the embed pause itself when it is out of view", () => {
+    expect(new URL(buildEmbedUrl(mac)).searchParams.get("auto_pause")).toBe("true");
+  });
+
   it("adds screen_scale only when scaling", () => {
     expect(new URL(buildEmbedUrl(mac, 1)).searchParams.has("screen_scale")).toBe(false);
     expect(new URL(buildEmbedUrl(mac, 2)).searchParams.get("screen_scale")).toBe("2");
@@ -79,6 +83,22 @@ describe("v86Options", () => {
     expect(opts.hda).toEqual({ url: "/x.img" });
     expect(opts.fda).toBeUndefined();
     expect(opts.bios).toEqual({ url: "/emulators/v86/seabios.bin" });
+  });
+});
+
+describe("v86Options for a CD image", () => {
+  it("puts it in the cdrom drive and boots from the CD first", () => {
+    const iso = { buffer: new ArrayBuffer(4) };
+    const opts = v86Options(pc, iso, { wasm_path: "/v86.wasm" }, "cdrom");
+    expect(opts.cdrom).toBe(iso);
+    expect(opts.hda).toBeUndefined();
+    expect(opts.boot_order).toBe(0x123);
+  });
+
+  it("leaves the boot order alone for hard disks", () => {
+    const opts = v86Options(pc, { url: "/x.img" }, { wasm_path: "/v86.wasm" }, "hdd");
+    expect(opts.cdrom).toBeUndefined();
+    expect(opts.boot_order).toBeUndefined();
   });
 });
 

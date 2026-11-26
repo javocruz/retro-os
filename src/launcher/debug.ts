@@ -3,9 +3,22 @@
  * failure for the error-boundary tests and only exist in test builds (VITE_TEST_HOOKS=1), so a shared link
  * can't break the public site. Flags are read once at startup; the launcher then drops `debug` from the URL.
  */
-export type DebugFlag = "perf" | "crash-stage" | "crash-panel";
+export type DebugFlag = "perf" | "crash-stage" | "crash-panel" | "freeze" | "short-timeouts";
 
-const TEST_ONLY: DebugFlag[] = ["crash-stage", "crash-panel"];
+/**
+ * `freeze` stops the first PC emulator behind the UI's back once it is running (for the frozen-guest test) and
+ * shortens the watchdog's window; the machine started by Restart then runs normally. `short-timeouts` makes
+ * Infinite Mac's boot give-up timers seconds instead of 20 s and 5 min, so "Infinite Mac down" can be tested.
+ */
+const TEST_ONLY: DebugFlag[] = ["crash-stage", "crash-panel", "freeze", "short-timeouts"];
+
+let freezeSpent = false;
+/** True once per page load when `?debug=freeze` is active, so a Restart gets a healthy machine. */
+export function takeFreeze(): boolean {
+  if (freezeSpent || !debugFlag("freeze")) return false;
+  freezeSpent = true;
+  return true;
+}
 
 export function debugFlags(search: string, testHooks: boolean): Set<DebugFlag> {
   const raw = new URLSearchParams(search).get("debug") ?? "";

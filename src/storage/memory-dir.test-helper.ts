@@ -5,6 +5,8 @@ type Chunk = Uint8Array | ArrayBuffer | string;
 /** In-memory stand-in for an OPFS directory: just enough of the API for the stores. Tests only. */
 export function memoryDir() {
   const files = new Map<string, Uint8Array<ArrayBuffer>>();
+  /** Last write time per file, set when written through the directory API; files put straight into `files` count as old (0). */
+  const modified = new Map<string, number>();
   const toBytes = (chunk: Chunk) =>
     typeof chunk === "string"
       ? new TextEncoder().encode(chunk)
@@ -19,7 +21,7 @@ export function memoryDir() {
       }
       return {
         async getFile() {
-          return new File([files.get(name)!], name);
+          return new File([files.get(name)!], name, { lastModified: modified.get(name) ?? 0 });
         },
         async createWritable() {
           const chunks: Uint8Array[] = [];
@@ -35,6 +37,7 @@ export function memoryDir() {
                 at += c.length;
               }
               files.set(name, out);
+              modified.set(name, Date.now());
             },
           });
           // Like the real FileSystemWritableFileStream: usable as a pipe target or via write()/close().
@@ -52,9 +55,13 @@ export function memoryDir() {
         },
       };
     },
+    async *keys() {
+      yield* [...files.keys()];
+    },
     async removeEntry(name: string) {
+      modified.delete(name);
       if (!files.delete(name)) throw new DOMException("missing", "NotFoundError");
     },
   };
-  return { files, dir: dir as unknown as DirectoryLike };
+  return { files, modified, dir: dir as unknown as DirectoryLike };
 }

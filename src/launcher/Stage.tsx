@@ -32,23 +32,31 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 export function Stage({
   spec,
   userImage,
+  userImageMedia,
   initialState,
   startedAt,
+  notice,
   onSaveState,
   switching,
+  inputBlocked = false,
   onPrev,
   onNext,
   onPowerOff,
 }: {
   spec: SystemSpec;
   userImage?: File;
+  userImageMedia?: "hdd" | "cdrom";
   /** Resume from this state on the first boot; Restart always cold-boots. */
   initialState?: ArrayBuffer;
   /** When the visitor clicked Power on (performance.now()), for the boot timeline. */
   startedAt?: number;
+  /** A message that replaces the usual hint for a moment, e.g. when saving failed. */
+  notice?: string;
   /** Called with the machine's state before it is switched off, when it can save one. */
   onSaveState?(state: ArrayBuffer): Promise<void>;
   switching: boolean;
+  /** A dialog is open: the guest must not hold the keyboard, or Esc and Tab never reach the dialog. */
+  inputBlocked?: boolean;
   /** `clickedAt`: when the visitor clicked (performance.now()), so the next boot's timeline includes the save. */
   onPrev(clickedAt: number): void;
   onNext(clickedAt: number): void;
@@ -92,11 +100,23 @@ export function Stage({
     then(clickedAt);
   };
   const [captured, setCaptured] = useState(false);
+  const restartNow = () =>
+    setRestart({ id: spec.id, count: (restarted?.count ?? 0) + 1, at: performance.now() });
 
   const capture = (on: boolean) => {
     machineRef.current?.setInputCaptured(on);
     setCaptured(on);
   };
+
+  const [seenBlocked, setSeenBlocked] = useState(false);
+  if (inputBlocked !== seenBlocked) {
+    // Adjusting state while rendering (not in an effect) avoids a frame that still says "input captured".
+    setSeenBlocked(inputBlocked);
+    if (inputBlocked) setCaptured(false);
+  }
+  useEffect(() => {
+    if (inputBlocked) machineRef.current?.setInputCaptured(false);
+  }, [inputBlocked]);
 
   // Hold Esc to release the keyboard. A tap still reaches the guest (Esc closes menus in every OS here).
   useEffect(() => {
@@ -152,21 +172,18 @@ export function Stage({
         <span className="stage-hint" aria-live="polite">
           {saving
             ? "Saving where you left off…"
-            : captured
-              ? "Hold Esc to release keyboard and mouse"
-              : "Click the screen to use it"}
+            : notice
+              ? notice
+              : captured
+                ? "Hold Esc to release keyboard and mouse"
+                : "Click the screen to use it"}
         </span>
         {captured && (
           <button type="button" onClick={() => capture(false)}>
             Release
           </button>
         )}
-        <button
-          type="button"
-          onClick={() =>
-            setRestart({ id: spec.id, count: (restarted?.count ?? 0) + 1, at: performance.now() })
-          }
-        >
+        <button type="button" onClick={restartNow}>
           Restart
         </button>
         <button type="button" onClick={fullscreen}>
@@ -181,8 +198,10 @@ export function Stage({
           key={`${spec.id}:${bootNonce}`}
           spec={spec}
           userImage={userImage}
+          userImageMedia={userImageMedia}
           state={state}
           startedAt={restarted ? restarted.at : startedAt}
+          onRestart={restartNow}
           onMachine={(m) => {
             machineRef.current = m;
             if (!m) setCaptured(false);

@@ -19,6 +19,7 @@ export const isolationHeaders: Record<string, string> = {
  * - script-src / worker-src blob: v86 starts its helper workers and audio worklet from blob: URLs it builds
  *   from its own code.
  * - frame-src Infinite Mac: the Mac and NeXT machines.
+ * - connect-src Infinite Mac: a no-cors probe at boot that tells "unreachable" from "slow" (we read nothing back).
  * - img-src data: blob:, media-src blob: screenshots and boot videos made in the page.
  * Nothing allows inline scripts or JavaScript eval.
  */
@@ -30,7 +31,7 @@ export const csp = [
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
   "font-src 'self'",
-  "connect-src 'self'",
+  `connect-src 'self' ${INFINITE_MAC}`,
   `frame-src ${INFINITE_MAC}`,
   "object-src 'none'",
   "base-uri 'none'",
