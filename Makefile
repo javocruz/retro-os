@@ -1,6 +1,6 @@
 # Commands agents (and you) run. AGENTS.md points here.
 # Auto-detects Python (pyproject.toml) and JS/TS (package.json); edit freely.
-.PHONY: dev test check fmt lint typecheck smoke screenshots eval verify-clean images budgets visual visual-update
+.PHONY: dev test check fmt lint typecheck smoke soak screenshots eval verify-clean images budgets visual visual-update
 .DEFAULT_GOAL := dev
 
 # Freely licensed test systems (GPL) served from public/free-images/ (gitignored). Downloaded from v86's
@@ -94,6 +94,10 @@ verify-clean:
 	else $(MAKE) -s check; fi && echo "verify-clean passed (temp copy in $$d)"
 
 # Size budgets for the production build (scripts/check-budgets.mjs). Builds first.
+# Roadmap 11.3: 100 Mac (faked embed) and 100 PC switches must leave nothing behind. Chromium, ~2 min.
+soak: images
+	SOAK=1 pnpm exec playwright test tests/smoke/soak.spec.ts --project=chromium
+
 budgets:
 	pnpm -s build >/dev/null
 	pnpm -s exec node scripts/check-budgets.mjs
