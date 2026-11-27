@@ -36,5 +36,25 @@ export default defineConfig({
   // The preview server (production build, used by the browser tests) gets every production header.
   server: { headers: isolationHeaders },
   preview: { headers: securityHeaders },
-  test: { include: ["src/**/*.test.ts", "*.test.ts"], environment: "node", passWithNoTests: true },
+  test: {
+    include: ["src/**/*.test.ts", "*.test.ts"],
+    environment: "node",
+    passWithNoTests: true,
+    // Coverage floor (roadmap 11.4): code with no UI. React components, the emulator wiring in v86.ts and the
+    // lazy loader in machines/index.ts need a browser and are covered by the Playwright smoke tests instead.
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.ts"],
+      exclude: [
+        "src/**/*.test.ts",
+        "src/**/*.test-helper.ts",
+        "src/machines/v86.ts",
+        "src/machines/index.ts",
+        "src/machines/types.ts",
+      ],
+      // Per-file detail: pnpm exec vitest run --coverage --coverage.reporter=text
+      reporter: ["text-summary"],
+      thresholds: { lines: 85 },
+    },
+  },
 });

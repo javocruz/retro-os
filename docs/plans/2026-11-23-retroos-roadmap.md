@@ -144,6 +144,7 @@ Groundwork the later milestones rely on.
   check that no iframes or message listeners are left behind. (S)
 - **11.4 Coverage floor:** 85% lines on the code with no UI (storage, layout, adapters' helpers), enforced in CI.
   (S)
+  Status: done (vite.config.ts `coverage`, enforced by `pnpm test`; 92.5% lines). See 2026-11-26-m11-testing.md.
 - **11.5 Keyboard-only test:** the whole demo flow without a mouse, plus axe on every state and dialog. (S)
 - **Done when:** nightly jobs are green for a week and a deliberately broken embed URL opens a canary issue.
 
