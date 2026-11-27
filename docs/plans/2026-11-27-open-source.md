@@ -126,3 +126,39 @@ committed and pushed at cb31f7d; `make check` passed.
 - Owner accepted the email staying in old history (no rewrite).
 - Theme built on `feat/launcher-theme`, PR #11 (reviewer: mergeable; fixes applied). After it merges: rebase
   PR #10, set README's `docs/screenshots/readme-launcher.png` from the new `launcher-1440.png`, then go public.
+
+## Handoff (2026-11-27, end of session 2)
+
+**Goal:** merge PR #10 (https://github.com/javocruz/retro-os/pull/10), then make the repo public when the
+owner says "go public".
+
+**Done (verified):**
+
+- PR #11 merged to main: TestOS 1 launcher theme, Windows held back (hidden unless `VITE_WINDOWS=1`; test
+  builds keep it), picking another system while one runs saves and closes it. `make check` passed (184 tests)
+  and `make smoke` gave 40 passed, 2 skipped.
+- PR #10 rebased onto that main, README screenshot refreshed, `make check` passed, force-pushed at e22d5a3.
+- Owner decisions: takedown contact = GitHub issue form; personal email stays in old history (no rewrite).
+
+**In progress:** nothing half-done. Working tree clean.
+
+**Next steps:**
+
+1. Copy: Windows is now "future version". Update README (feature list / systems), the Legal dialog
+   (`LegalContent` in src/launcher/Dialogs.tsx: "Windows runs only from a disk image you supply") and
+   About copy if it promises Windows. Re-shoot `docs/screenshots/readme-launcher.png` without Windows:
+   the screenshot test runs a test build, which shows Windows, so take it from a normal build instead.
+2. Wait for PR #10 CI, run the `reviewer` subagent on it, merge (the owner already said "merge").
+3. Only on the owner's "go public": `gh repo edit javocruz/retro-os --visibility public
+--accept-visibility-change-consequences`, private vulnerability reporting, branch protection on main,
+   description/topics, tag + release v0.1.0.
+4. Show HN is the owner's, after the site is live.
+
+**Gotchas found:**
+
+- Auto-merge is off on this repo; merge by hand once checks pass.
+- Test builds (`VITE_TEST_HOOKS=1`) and Vitest show Windows; `make dev` and production don't.
+- A `make dev` server from the `launcher-theme` worktree may still be running on :5173; stop it before
+  starting another.
+- The "Prerender flash and wallpaper" session works in a different repo. It said the owner chose real Apple
+  assets for a /mac recreation there; those must never ship in this public MIT repo.
