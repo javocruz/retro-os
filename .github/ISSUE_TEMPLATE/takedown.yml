@@ -1,0 +1,24 @@
+name: Takedown or legal request
+description: Ask us to remove something from TestOS that you own.
+title: "Takedown: "
+labels: [takedown]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Don't include private details such as your address or phone number; we'll reply
+        here, and if we need anything private we'll ask how to reach you. We remove anything on request.
+  - type: input
+    id: what
+    attributes:
+      label: What should be removed?
+      description: The system, file, page or text, with a link if you have one.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Your connection to it
+      description: e.g. you hold the copyright or trademark, or act for whoever does.
+    validations:
+      required: true

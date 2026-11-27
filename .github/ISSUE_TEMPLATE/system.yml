@@ -1,0 +1,42 @@
+name: Suggest a system
+description: Propose an operating system for the timeline.
+labels: [new system]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        TestOS covers famous systems from 1984 to 2009. Copyrighted systems can only be bring-your-own-disk
+        (or, for Macs, whatever Infinite Mac offers). Please don't link to disk images of copyrighted software.
+  - type: input
+    id: name
+    attributes:
+      label: System and version
+      placeholder: e.g. ReactOS 0.4, BeOS R5 (bring your own), Haiku R1
+    validations:
+      required: true
+  - type: input
+    id: year
+    attributes:
+      label: Year
+    validations:
+      required: true
+  - type: dropdown
+    id: licence
+    attributes:
+      label: Licence
+      options:
+        - Free / open source (could be hosted by TestOS)
+        - Copyrighted (bring your own disk)
+        - Offered by Infinite Mac
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it belongs on the timeline
+  - type: textarea
+    id: tested
+    attributes:
+      label: Does it boot in v86 or Infinite Mac today?
+      description: Links to the v86 or Infinite Mac demo, emulator settings that worked, and the source of a free image (with licence).

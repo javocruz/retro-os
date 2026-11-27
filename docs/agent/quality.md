@@ -1,4 +1,4 @@
-# Quality bar (what judges dock; read before writing the spec and before saying "done")
+# Quality bar (read before writing the spec and before saying "done")
 
 - Floor (any miss caps the score): text contrast >= 4.5:1, visible keyboard focus, works at 390px with
   nothing sticking out (sideways-scrolling strips need a visible cue: edge fade or a peeking item), every control does something, no placeholder text.

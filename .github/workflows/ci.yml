@@ -47,3 +47,21 @@ jobs:
           name: playwright-results
           path: test-results/
           retention-days: 7
+
+  docker:
+    # The self-hosting image (Dockerfile) builds and sends the production headers.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: docker build -t testos .
+      - run: docker run -d --rm -p 8080:8080 --name testos testos && sleep 2
+      - name: Headers and free systems are served
+        run: |
+          h=$(curl -sfI http://localhost:8080/)
+          echo "$h"
+          echo "$h" | grep -qi '^cross-origin-opener-policy: same-origin'
+          echo "$h" | grep -qi '^cross-origin-embedder-policy: require-corp'
+          echo "$h" | grep -qi '^content-security-policy: '
+          curl -sfI http://localhost:8080/free-images/freedos722.img | grep -qi '^cache-control: public'
