@@ -630,7 +630,7 @@ input:focus-visible + .file-button,
   width: 1px;
   height: 7px;
   background: var(--soft-line);
-  font-family: var(--pixel);
+  font-family: var(--mono);
   font-size: 0.78rem;
   color: var(--muted);
 }
@@ -711,7 +711,7 @@ input:focus-visible + .file-button,
   border: 1px solid #000;
 }
 .card-year {
-  font-family: var(--pixel);
+  font-family: var(--mono);
   font-size: 0.85rem;
   color: var(--muted);
 }
@@ -732,7 +732,7 @@ input:focus-visible + .file-button,
   padding: 0 0.3rem;
   border: 1px solid var(--soft-line);
   border-radius: 3px;
-  font-family: var(--pixel);
+  font-family: var(--mono);
   font-size: 0.72rem;
   color: var(--muted);
 }
