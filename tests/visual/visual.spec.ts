@@ -14,7 +14,12 @@ test.beforeEach(({ browserName }) => {
  * be ~2000 px at this size and miss a recoloured button.
  */
 const shot = (page: Page, name: string, mask = [] as ReturnType<Page["locator"]>[]) =>
-  expect(page).toHaveScreenshot(`${name}.png`, { animations: "disabled", maxDiffPixels: 50, mask });
+  // The menu bar clock shows the real time, so it is always masked.
+  expect(page).toHaveScreenshot(`${name}.png`, {
+    animations: "disabled",
+    maxDiffPixels: 50,
+    mask: [page.locator(".clock"), ...mask],
+  });
 
 test("panel", async ({ page }) => {
   await page.goto("/?system=macos-8.1");
