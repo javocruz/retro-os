@@ -229,6 +229,16 @@ export function Launcher() {
     });
   };
 
+  // Picking another system while one runs switches the running one off (saving it first, in Stage).
+  const [exitRequest, setExitRequest] = useState(0);
+  const select = (id: string) => {
+    setSelectedId(id);
+    if (poweredId && id !== poweredId) setExitRequest((n) => n + 1);
+  };
+  /** Switch off `leaving`, unless something else (a double-click's Power on) has replaced it meanwhile. */
+  const exitTo = (leaving: string) =>
+    afterSwitchOff(() => setPoweredId((current) => (current === leaving ? undefined : current)));
+
   const step = (dir: -1 | 1, clickedAt: number) => {
     if (!poweredId) return;
     void powerOn(neighbour(poweredId, dir).id, clickedAt);
@@ -352,6 +362,8 @@ export function Launcher() {
               onPrev={(at) => step(-1, at)}
               onNext={(at) => step(1, at)}
               onPowerOff={() => afterSwitchOff(() => setPoweredId(undefined))}
+              exitRequest={exitRequest}
+              onExit={() => exitTo(powered.id)}
             />
           </ErrorBoundary>
         ) : (
@@ -382,7 +394,7 @@ export function Launcher() {
       <Timeline
         selectedId={selectedId}
         poweredId={poweredId}
-        onSelect={setSelectedId}
+        onSelect={select}
         onPowerOn={(id) => void powerOn(id)}
       />
 
