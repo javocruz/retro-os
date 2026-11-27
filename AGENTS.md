@@ -15,6 +15,8 @@ you need before working on an area.
   Mac through infinitemac.org.
 - `make budgets` builds and checks gzip size budgets (scripts/check-budgets.mjs); CI runs it too.
 - `make smoke` builds, serves on :4173 and runs the Playwright smoke tests (tests/smoke).
+- `make visual` / `make visual-update` run the screenshot tests (tests/visual) in Docker; baselines are
+  Linux-only, so never update them on macOS.
 - `bash scripts/preflight.sh` checks Node/pnpm/Python versions and stray files above this folder.
 
 # Gotchas
