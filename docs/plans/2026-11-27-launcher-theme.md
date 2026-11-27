@@ -1,6 +1,6 @@
 # Launcher theme: "TestOS 1" (Platinum-inspired)
 
-Status: planned (2026-11-27), waiting on the owner's OK. Lands before PR #10 merges and the repo goes public.
+Status: built (2026-11-27), PR #11 open; reviewed, checks and smoke pass. Merge it first, then rebase PR #10.
 
 ## Goal
 

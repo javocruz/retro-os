@@ -123,3 +123,6 @@ committed and pushed at cb31f7d; `make check` passed.
 - Open: the email is still in `main`'s history (08727fb, 8260f6e). Going public exposes it unless history is
   rewritten (owner decides).
 - Redesign plan: docs/plans/2026-11-27-launcher-theme.md, waiting on the owner's OK.
+- Owner accepted the email staying in old history (no rewrite).
+- Theme built on `feat/launcher-theme`, PR #11 (reviewer: mergeable; fixes applied). After it merges: rebase
+  PR #10, set README's `docs/screenshots/readme-launcher.png` from the new `launcher-1440.png`, then go public.
