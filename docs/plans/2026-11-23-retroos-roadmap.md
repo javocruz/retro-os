@@ -140,11 +140,14 @@ Groundwork the later milestones rely on.
   changed before visitors do. (M)
 - **11.2 Visual regression:** Playwright screenshot comparisons of the launcher states (panel, running,
   bring-your-own, error, phone). (S)
+  Status: done locally (tests/visual, `make visual`); CI job added, not yet run on GitHub.
 - **11.3 Soak test:** 100 switches across PCs nightly, checking live emulator count and heap growth; Mac switches
   check that no iframes or message listeners are left behind. (S)
 - **11.4 Coverage floor:** 85% lines on the code with no UI (storage, layout, adapters' helpers), enforced in CI.
   (S)
+  Status: done (vite.config.ts `coverage`, enforced by `pnpm test`; 92.5% lines). See 2026-11-26-m11-testing.md.
 - **11.5 Keyboard-only test:** the whole demo flow without a mouse, plus axe on every state and dialog. (S)
+  Status: done (tests/smoke/keyboard.spec.ts, all three engines). See 2026-11-26-m11-testing.md.
 - **Done when:** nightly jobs are green for a week and a deliberately broken embed URL opens a canary issue.
 
 ## M12 Product depth (L)

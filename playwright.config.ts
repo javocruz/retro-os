@@ -7,7 +7,7 @@ const BASE_URL = process.env.BASE_URL ?? `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: "tests",
-  testMatch: ["smoke/**/*.spec.ts", "screenshots/**/*.spec.ts"],
+  testMatch: ["smoke/**/*.spec.ts", "screenshots/**/*.spec.ts", "visual/**/*.spec.ts"],
   fullyParallel: false,
   workers: 1,
   retries: 0,

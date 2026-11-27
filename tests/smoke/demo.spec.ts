@@ -69,7 +69,9 @@ test("demo flow", async ({ page }) => {
     await page.keyboard.down("Escape");
     await page.waitForTimeout(1_000);
     await page.keyboard.up("Escape");
-    await expect(page.getByText("Click the screen to use it", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Click the screen, or press Enter on it, to use it", { exact: true }),
+    ).toBeVisible();
 
     await page.getByRole("button", { name: "Power off" }).click();
     await expect(page.getByRole("heading", { name: "FreeDOS" })).toBeVisible();

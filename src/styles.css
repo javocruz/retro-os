@@ -475,6 +475,10 @@ input:focus-visible + .file-button,
   background: #000;
   overflow: hidden;
 }
+.stage-screen:focus-visible {
+  /* Inside the edge: the screen clips what it paints. */
+  outline-offset: -3px;
+}
 .stage-screen .machine {
   animation: crt-on var(--crt-on) ease-out both;
 }
@@ -555,6 +559,15 @@ input:focus-visible + .file-button,
   display: flex;
   gap: 0.5rem;
   margin-top: 0.4rem;
+}
+.machine-error-actions button {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.3rem 0.65rem;
+}
+.machine-error-actions button:hover {
+  border-color: var(--muted);
 }
 .machine-paused {
   position: absolute;
