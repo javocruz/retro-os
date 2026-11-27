@@ -185,3 +185,28 @@ test("a crashed machine can be left from the keyboard", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "FreeDOS" })).toBeVisible();
 });
+
+test("Tab never gets stuck inside a Mac screen", async ({ page }) => {
+  // Infinite Mac's frame is cross-origin: it swallows Tab and hides keys, so the frame must stay out of the tab order.
+  test.skip(!process.env.EMBED, "needs infinitemac.org; run with EMBED=1");
+  test.setTimeout(120_000);
+  await page.goto("/?system=system-1");
+  await tabTo(page, page.getByRole("button", { name: "Power on" }));
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".machine")).toHaveAttribute("data-status", "running", { timeout: 90_000 });
+  await expect(page.getByText("Click the screen to use it; click outside it to leave")).toBeVisible();
+  await expect(page.getByRole("application")).toHaveCount(0);
+
+  const powerOff = page.getByRole("button", { name: "Power off" });
+  const inFrame = () => page.evaluate(() => document.activeElement?.tagName === "IFRAME");
+  await tabTo(page, powerOff);
+  for (const key of [tab, tab, tab, tab, tab, tab, tab, tab]) {
+    await page.keyboard.press(key);
+    expect(await inFrame(), "focus entered the Mac frame").toBe(false);
+  }
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press(tab.replace("Tab", "Shift+Tab"));
+    expect(await inFrame(), "focus entered the Mac frame").toBe(false);
+  }
+  await tabTo(page, powerOff);
+});

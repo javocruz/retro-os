@@ -82,7 +82,7 @@ test("a Mac says it needs a connection when the visitor is offline, and the cont
   await powerOn(page);
   const alert = page.getByRole("alert").filter({ hasText: "could not start" });
   await expect(alert).toContainText("You're offline");
-  await expect(alert).toContainText("PCs (FreeDOS, KolibriOS) work offline");
+  await expect(alert).toContainText("need a connection");
 
   // Recoverable: Restart tries again, and the era arrows still move on.
   await page.getByRole("button", { name: "Restart" }).click();

@@ -274,7 +274,7 @@ describe("Infinite Mac boot health", () => {
       softTimeoutMs: 1000,
       hardTimeoutMs: 5000,
     });
-    const assertion = expect(result).rejects.toThrow(/did not finish loading.*Restart.*pick a PC/);
+    const assertion = expect(result).rejects.toThrow(/did not finish loading.*Restart/);
     await vi.advanceTimersByTimeAsync(5000);
     await assertion;
   });

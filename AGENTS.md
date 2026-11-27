@@ -36,6 +36,11 @@ you need before working on an area.
 - The product is TestOS (renamed from RetroOS). Internal identifiers keep the `retroos` prefix on purpose:
   service-worker cache names, `retroos:boot:*` timing marks and the `retro-os:sound` storage key. Renaming them
   would orphan visitors' offline caches and settings.
+- The public build shows Mac and NeXT only. PCs (v86: FreeDOS, KolibriOS, Windows) are filtered out in
+  src/systems.ts unless `VITE_PCS=1`, `VITE_TEST_HOOKS=1` or the test mode is set; smoke and visual builds use
+  `VITE_TEST_HOOKS=1`, so they still see PCs.
+- Infinite Mac frames are never keyboard-focusable (tabindex -1, no Enter-to-capture): the embed swallows Tab
+  and hides Esc, so a keyboard user would be trapped. Macs are entered by click.
 - Every page is served cross-origin isolated (COOP/COEP in vite.config.ts and public/_headers).
 - Macs and NeXT run through Infinite Mac's public embed (src/machines/infinite-mac.ts); PCs run on v86
   (src/machines/v86.ts). Both sit behind the `Machine` interface in src/machines/types.ts.

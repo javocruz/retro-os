@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { SYSTEMS } from "../systems";
+import { SYSTEMS, publicRoster } from "../systems";
+import { ROSTER } from "../systems";
 import {
   EDGE,
+  FIRST_YEAR,
+  LAST_YEAR,
   YEAR_WIDTH,
   axisYears,
   neighbour,
   placeSystems,
+  railsUsed,
   sourceLabel,
   systemFromSearch,
   timelineWidth,
@@ -16,7 +20,7 @@ describe("timeline layout", () => {
   it("maps years to x positions", () => {
     expect(yearToX(1984)).toBe(EDGE);
     expect(yearToX(1985)).toBe(EDGE + YEAR_WIDTH);
-    expect(timelineWidth()).toBe(yearToX(2009) + EDGE);
+    expect(timelineWidth()).toBe(yearToX(LAST_YEAR) + EDGE);
   });
 
   it("places every system on a rail, in order", () => {
@@ -35,11 +39,31 @@ describe("timeline layout", () => {
     }
   });
 
-  it("labels every year from 1984 to 2009", () => {
+  it("labels every year from the first to the last", () => {
     const years = axisYears();
     expect(years[0]).toBe(1984);
-    expect(years.at(-1)).toBe(2009);
-    expect(years).toHaveLength(26);
+    expect(years.at(-1)).toBe(LAST_YEAR);
+    expect(years).toHaveLength(LAST_YEAR - FIRST_YEAR + 1);
+  });
+});
+
+describe("rails", () => {
+  it("uses both rails when PCs are in the roster (test builds)", () => {
+    expect(railsUsed(placeSystems(publicRoster(ROSTER, { pcs: true })))).toEqual({ apple: true, pc: true });
+  });
+
+  it("uses only the Mac and NeXT rail when PCs are off, and still places every card", () => {
+    const macs = publicRoster(ROSTER, { pcs: false });
+    const placed = placeSystems(macs);
+    expect(railsUsed(placed)).toEqual({ apple: true, pc: false });
+    expect(placed).toHaveLength(macs.length);
+    expect(placed.every((p) => p.rail === "apple")).toBe(true);
+    expect(placed.every((p) => p.spec.year >= FIRST_YEAR && p.spec.year <= LAST_YEAR)).toBe(true);
+  });
+
+  it("fits every year in the roster inside the axis", () => {
+    for (const s of ROSTER) expect(s.year).toBeGreaterThanOrEqual(FIRST_YEAR);
+    for (const s of ROSTER) expect(s.year).toBeLessThanOrEqual(LAST_YEAR);
   });
 });
 

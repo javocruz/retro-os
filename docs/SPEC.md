@@ -16,21 +16,22 @@ a VM (Virtual OS Museum). We make it one click.
 
 ## Demo flow
 
-1. Open the site: a dark launcher with a 1984 → 2009 timeline, Apple systems above the line, PCs below.
+1. Open the site: a dark launcher with a 1984 → 2005 timeline of Mac and NeXT systems. (Test builds and `VITE_PCS=1` add a PC rail below; the public site does not show PCs.)
 2. Move along the timeline with the mouse, arrow keys or scroll wheel; each card shows year, name and one line.
 3. Pick Mac OS 8.1 and press "Power on": the screen switches off like a CRT and the real Mac OS boots.
 4. Use it: open the Finder, play a game from Infinite HD.
 5. Press → in the overlay bar: the Mac fades out and the next era powers on.
-6. Pick Windows 98: the card asks for your own disk image; choose the file; it boots and is remembered next time.
-7. Pick FreeDOS or KolibriOS: a real PC boots with nothing to supply.
+6. (Test builds / `VITE_PCS=1` only) Pick Windows 98: the card asks for your own disk image; choose the file; it boots and is remembered next time.
+7. (Test builds / `VITE_PCS=1` only) Pick FreeDOS or KolibriOS: a real PC boots with nothing to supply.
 
 ## Scope
 
-- In (v1): timeline launcher; System 1, System 7.5.3, Mac OS 8.1, Mac OS 9.2.2 (embed); FreeDOS, KolibriOS
-  (hosted); Windows 3.1, 95, 98 (bring your own image); switching without reload; overlay bar; about and legal
+- In (v1, public): timeline launcher; System 1, System 7.5.3, Mac OS 8.1, Mac OS 9.2.2 (embed); NeXTSTEP 3.3 and
+  Mac OS X 10.4 (experimental). Built but held back behind `VITE_PCS=1`: FreeDOS, KolibriOS (hosted); Windows 3.1, 95, 98
+  (bring your own image); switching without reload; overlay bar; about and legal
   pages; phone fallback.
 - Stretch (labelled experimental): NeXTSTEP 3.3, Mac OS X 10.4, Windows XP.
-- Out: accounts, uploads to our servers, systems after 2009, Vista/7 (video fallback later).
+- Out: accounts, uploads to our servers, systems after 2005, Vista/7 (video fallback later).
 
 ## Constraints
 

@@ -23,13 +23,12 @@ export const HARD_TIMEOUT_MS = 5 * 60_000;
 /** How long one reachability probe may take before it counts as failed. */
 export const PROBE_TIMEOUT_MS = 10_000;
 
-export const OFFLINE_MESSAGE =
-  "You're offline. Macs and NeXT run on infinitemac.org and need a connection; the PCs (FreeDOS, KolibriOS) work offline.";
+export const OFFLINE_MESSAGE = "You're offline. Macs and NeXT run on infinitemac.org and need a connection.";
 export const UNREACHABLE_MESSAGE =
-  "Infinite Mac can't be reached right now. It may be down; try again later or pick a PC.";
+  "Infinite Mac can't be reached right now. It may be down; try again later.";
 export const SLOW_LABEL = "Still loading: Infinite Mac is busy…";
 const HARD_TIMEOUT_MESSAGE =
-  "Infinite Mac did not finish loading in 5 minutes. It may be busy or down; press Restart to try again, or pick a PC.";
+  "Infinite Mac did not finish loading in 5 minutes. It may be busy or down; press Restart to try again.";
 
 /** Everything the adapter takes from the outside world, so tests can fake time, the network and connectivity. */
 export type InfiniteMacOptions = {
@@ -133,6 +132,9 @@ export class InfiniteMacMachine implements Machine {
       "allow-popups",
     );
     iframe.className = "machine-frame";
+    // The embed swallows Tab and the parent never sees keys typed inside it, so a keyboard user who tabbed in
+    // could not get out. Skip it in the tab order; people click the screen to use it and click away to leave.
+    iframe.tabIndex = -1;
     this.#iframe = iframe;
     onProgress(0.1, "Contacting Infinite Mac");
 

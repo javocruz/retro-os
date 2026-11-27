@@ -1,11 +1,11 @@
 import type { SystemSpec } from "./machines/types";
 
 /**
- * The roster (HANDBOOK 4). Macs and NeXT run through Infinite Mac's embed, so we host no Apple code;
- * Windows is bring-your-own-image on v86; FreeDOS and KolibriOS are freely licensed and hosted by us so
- * every visitor can try a real PC without supplying anything.
+ * The full roster (HANDBOOK 4). Macs and NeXT run through Infinite Mac's embed, so we host no Apple code;
+ * Windows is bring-your-own-image on v86; FreeDOS and KolibriOS are freely licensed and hosted by us. The
+ * public site shows only the Mac and NeXT part (see `PCS_ENABLED`).
  */
-const ROSTER: readonly SystemSpec[] = [
+export const ROSTER: readonly SystemSpec[] = [
   {
     id: "system-1",
     name: "System 1",
@@ -241,25 +241,33 @@ const ROSTER: readonly SystemSpec[] = [
   },
 ];
 
+export type RosterFlags = { pcs: boolean };
+
+/** Mac and NeXT share the top rail; Windows and other PCs share the bottom one (HANDBOOK 7.1). */
+export function rail(spec: SystemSpec): "apple" | "pc" {
+  return spec.family === "mac" || spec.family === "next" ? "apple" : "pc";
+}
+
+/** The systems a build shows: with `pcs` off, every system on the PC rail is dropped. */
+export function publicRoster(roster: readonly SystemSpec[], flags: RosterFlags): SystemSpec[] {
+  return roster.filter((s) => flags.pcs || rail(s) !== "pc");
+}
+
 /**
- * Windows (bring your own disk) is held back for a future version. Test builds keep it so its flows stay
- * covered, and `VITE_WINDOWS=1` turns it on in any build.
+ * The public site shows Mac and NeXT only. PCs (FreeDOS, KolibriOS and the held-back Windows) stay in the
+ * roster for contributors: test builds keep them so the v86 flows stay covered, and `VITE_PCS=1` turns them
+ * on in any build.
  */
-export const WINDOWS_ENABLED =
-  import.meta.env.VITE_WINDOWS === "1" ||
+export const PCS_ENABLED =
+  import.meta.env.VITE_PCS === "1" ||
   import.meta.env.VITE_TEST_HOOKS === "1" ||
   import.meta.env.MODE === "test";
 
-export const SYSTEMS: readonly SystemSpec[] = ROSTER.filter((s) => WINDOWS_ENABLED || s.family !== "windows");
+export const SYSTEMS: readonly SystemSpec[] = publicRoster(ROSTER, { pcs: PCS_ENABLED });
 
 export const SYSTEMS_BY_ID: ReadonlyMap<string, SystemSpec> = new Map(SYSTEMS.map((s) => [s.id, s]));
 
 /** Systems in timeline order (by year, then name). */
 export function chronological(systems: readonly SystemSpec[] = SYSTEMS): SystemSpec[] {
   return [...systems].sort((a, b) => a.year - b.year || a.name.localeCompare(b.name));
-}
-
-/** Mac and NeXT share the top rail; Windows and other PCs share the bottom one (HANDBOOK 7.1). */
-export function rail(spec: SystemSpec): "apple" | "pc" {
-  return spec.family === "mac" || spec.family === "next" ? "apple" : "pc";
 }
