@@ -1,5 +1,4 @@
 @AGENTS.md
-@~/.claude/personal-notes.md
 
 # Claude-specific
 

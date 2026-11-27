@@ -15,6 +15,12 @@ or its version changes.
 | React, React DOM                                   | 19.x                                                                                    | MIT          | https://react.dev                                                                                   |
 | Pixelify Sans (`public/fonts/pixelify-sans.woff2`) | 1.000 (google/fonts, Latin subset); licence text in `public/fonts/OFL-PixelifySans.txt` | SIL OFL 1.1  | https://github.com/eifetx/Pixelify-Sans, https://github.com/google/fonts/tree/main/ofl/pixelifysans |
 
+The BIOS files are LGPL: their source is at the links above, and their licence text ships next to them
+(`public/emulators/v86/COPYING.LESSER`). The Docker image also contains nginx (BSD-2-Clause,
+https://nginx.org) as its web server.
+
+TestOS's own code is MIT (see `LICENSE`).
+
 ## Framed, not shipped
 
 | Component                            | Licence    | Notes                                                                                                                               |

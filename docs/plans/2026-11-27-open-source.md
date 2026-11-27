@@ -1,0 +1,82 @@
+# Open-source release
+
+Status: in progress (2026-11-27), branch `feat/open-source`. Licence: MIT (owner approved). Runs alongside the website work (M13); see "Lanes" so the two don't collide.
+
+## Goal
+
+Make github.com/javocruz/retro-os a public open-source repo that a stranger can clone, run, self-host and
+contribute to, with no legal or privacy surprises.
+
+## Audit (2026-11-27)
+
+- Repo is **private**, **no licence**, `package.json` has `"private": true` and no `license` field.
+- History (51 commits): no secrets, no blobs over 1 MB, author emails are GitHub noreply only.
+- Tracked third-party binaries: `public/emulators/v86/{seabios,vgabios}.bin` (LGPL, COPYING.LESSER present).
+  Disk images and ROMs are gitignored; `research/` (infinite-mac, v86 clones) is gitignored.
+- Agent files are tracked: AGENTS.md, CLAUDE.md (imports `~/.claude/personal-notes.md`), `.claude/`,
+  `docs/agent/`, `docs/plans/` (handoffs written to "you"/"the owner").
+
+## Lanes
+
+- **This work owns:** LICENSE, NOTICE, README.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md,
+  CHANGELOG.md, `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md`, `docs/SELF_HOSTING.md`,
+  `package.json` `license` field only.
+- **Website agent owns:** `src/**`, `index.html`, `vite.config.ts`, `public/_headers`, deploy workflows, domain.
+- Shared: README's "Deploy" section links to the website agent's deploy doc instead of duplicating it.
+- Work on its own branch from `main` (`feat/open-source`), in a worktree, not on `feat/m11-testing`.
+
+## Steps
+
+1. **Licence (owner decides).** Recommended: MIT. It is compatible with v86 (BSD-2), the bundled LGPL BIOSes,
+   and the GPL-2.0 Mac cores M14 might bundle (Apache-2.0 is not GPL-2.0-only compatible). Add LICENSE, set
+   `"license"` in package.json (keep `"private": true`; it only blocks npm publishing), add a NOTICE section to
+   docs/THIRD_PARTY.md for the shipped BIOS binaries.
+2. **Public-readiness sweep.** Read HANDBOOK, docs/plans, docs/RESEARCH, LEGAL for anything personal or
+   that reads as instructions to obtain Apple/Microsoft software. Drop the personal-notes import from CLAUDE.md.
+   Decide what stays of the agent files (recommended: keep AGENTS.md, `.claude/skills`, `docs/agent` as a
+   documented "working with AI agents" setup; move handoff-style plans to an archive or reword them).
+3. **README for strangers.** What it is, screenshot/GIF, feature list, quick start, architecture in one diagram
+   (launcher → `Machine` → v86 / Infinite Mac embed), what is and isn't hosted, link to the live site,
+   licence and credits (v86, Infinite Mac, FreeDOS, KolibriOS).
+4. **Contributor docs.** CONTRIBUTING.md (setup via .npmrc Node pin, `make check`/`make smoke`, branch + PR
+   flow, the hard rules: no ROMs/disk images, no Apple/Microsoft trademarks, keep `retroos` identifiers),
+   CODE_OF_CONDUCT.md (Contributor Covenant 2.1), check SECURITY.md has a real contact (GitHub private
+   vulnerability reporting), issue templates (bug / system request / feature), PR template with the checklist.
+5. **Self-hosting guide.** `docs/SELF_HOSTING.md`: any static host works if it sends COOP/COEP; ready snippets
+   for Cloudflare Pages (`_headers`, already there), Netlify, nginx, Caddy; plus a test that the headers are
+   right (`crossOriginIsolated` in the console). Optional: a tiny Dockerfile (nginx + headers).
+6. **CI safe for forks.** ci.yml already uses read-only permissions with pinned actions; confirm fork PRs get no
+   secrets, and that scheduled jobs (M11 canary/soak) are guarded with `if: github.repository ==
+'javocruz/retro-os'` so forks don't open issues or burn minutes.
+7. **Upstream courtesy before going public.** The note to Infinite Mac's maintainer (M13.4 gate) and the v86
+   #1680 follow-up; the repo makes the embed use visible even before the site launches.
+8. **Flip to public (owner action).** Owner confirms, then: visibility public, description + topics,
+   branch protection on `main` (CI required, PR review), private vulnerability reporting on, Discussions
+   optional, `good first issue` labels with 3-5 seeded issues (e.g. 12.3 screenshot button, 12.5 guide).
+9. **First release.** CHANGELOG.md from the milestone history, tag `v0.1.0`, GitHub release notes.
+
+## Done when
+
+A clean clone on a fresh machine runs `pnpm install && make images && make dev` from the README alone,
+`make check` passes, the repo is public with a licence, and the self-hosting guide's headers check passes on
+at least one host.
+
+## Done (2026-11-27)
+
+- Steps 1-6 and 9 (files): LICENSE (MIT), package.json metadata, README rewrite with fresh screenshots,
+  CONTRIBUTING, CODE_OF_CONDUCT (Contributor Covenant 2.1), SECURITY (GitHub private reporting first),
+  issue/PR templates, docs/ADDING_A_SYSTEM.md, docs/SELF_HOSTING.md, CHANGELOG (0.1.0), THIRD_PARTY notes.
+- Dockerfile + `scripts/headers-to-nginx.mjs`: nginx config generated from `dist/_headers`, so self-hosters send
+  the production headers. CI `docker` job builds it and checks the headers. Verified locally: headers match,
+  `crossOriginIsolated` is true, FreeDOS boots, smoke tests pass except the 6 that need a test build or local
+  files (listed in SELF_HOSTING.md).
+- CLAUDE.md no longer imports personal notes; the owner's checkout keeps them in the gitignored CLAUDE.local.md.
+
+## Waiting on the owner
+
+- Step 7: send the Infinite Mac courtesy note (Gmail draft) before the repo goes public.
+- Step 8: flip visibility, enable private vulnerability reporting, branch protection, labels, seed issues.
+- Tag `v0.1.0` and publish the release after merge.
+- Launch post (Show HN): draft prepared, posting is the owner's (needs their HN account). Best after the
+  public site is live, since HN readers click the demo first.
+- SECURITY.md and LEGAL.md (and the Legal dialog) publish the owner's personal email; consider a project alias.
