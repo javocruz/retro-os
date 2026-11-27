@@ -176,7 +176,7 @@ export function Stage({
               ? notice
               : captured
                 ? "Hold Esc to release keyboard and mouse"
-                : "Click the screen to use it"}
+                : "Click the screen, or press Enter on it, to use it"}
         </span>
         {captured && (
           <button type="button" onClick={() => capture(false)}>
@@ -193,7 +193,19 @@ export function Stage({
           Power off
         </button>
       </div>
-      <div className="stage-screen crt" onPointerDown={() => capture(true)}>
+      {/* Focusable so keyboard-only visitors can hand the machine the keyboard too (Tab to it, Enter). */}
+      <div
+        className="stage-screen crt"
+        role="application"
+        aria-label={`${spec.name} screen`}
+        tabIndex={0}
+        onPointerDown={() => capture(true)}
+        onKeyDown={(e) => {
+          if (captured || e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+          e.preventDefault();
+          capture(true);
+        }}
+      >
         <MachineView
           key={`${spec.id}:${bootNonce}`}
           spec={spec}

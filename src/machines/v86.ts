@@ -100,6 +100,8 @@ export class V86Machine implements Machine {
   #spec: SystemSpec;
   #engine: V86Engine;
   #unlisten: (() => void)[] = [];
+  /** Whether the visitor gave this machine the keyboard and mouse; starts released. */
+  #inputCaptured = false;
   #onScreenClick = () => {
     // lock_mouse is async (its .d.ts says void) and rejects when the browser refuses pointer lock, e.g.
     // without a user gesture or in a headless browser. The guest still runs; it just won't get the mouse.
@@ -161,7 +163,6 @@ export class V86Machine implements Machine {
       ),
     );
     this.#emulator = emulator;
-    emulator.keyboard_set_enabled(false);
 
     // Every listener we add is removed on destroy, so v86's event bus never points back at a dead machine.
     const listen = <T extends keyof V86Event>(event: T, fn: (arg: V86Event[T]) => void) => {
@@ -186,6 +187,9 @@ export class V86Machine implements Machine {
       listen("emulator-started", () => {
         if (started) return;
         started = true;
+        // v86 creates its keyboard and mouse handlers during its async start-up, after the constructor
+        // returns, and they start enabled; a call before this point is lost. Apply the visitor's choice now.
+        this.#applyInput();
         onProgress(1, "Running");
         resolve();
       });
@@ -210,9 +214,14 @@ export class V86Machine implements Machine {
   }
 
   setInputCaptured(on: boolean) {
-    this.#emulator?.keyboard_set_enabled(on);
-    this.#emulator?.mouse_set_enabled(on);
+    this.#inputCaptured = on;
+    this.#applyInput();
     if (!on && document.pointerLockElement) document.exitPointerLock();
+  }
+
+  #applyInput() {
+    this.#emulator?.keyboard_set_enabled(this.#inputCaptured);
+    this.#emulator?.mouse_set_enabled(this.#inputCaptured);
   }
 
   setVolume() {
