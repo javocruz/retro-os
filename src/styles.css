@@ -752,6 +752,12 @@ input:focus-visible + .file-button,
 .dialog-head .close-box {
   cursor: pointer;
 }
+/* The box stays 13px, but the tap target is 25px (WCAG 2.5.8). */
+.dialog-head .close-box::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
 .dialog-body {
   padding: 0.5rem 1.25rem 1.25rem;
   max-height: calc(100dvh - 8rem);
@@ -894,6 +900,7 @@ input:focus-visible + .file-button,
   /* A light window floating over the dark stage. */
   --fg: #000;
   --muted: #4d4d4d;
+  --accent: #1f4b99;
   background: var(--panel);
   color: #000;
   border: 1px solid #fff;
