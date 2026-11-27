@@ -38,11 +38,11 @@ You need [pnpm](https://pnpm.io) 9. Node 22 is fetched for you (`.npmrc` pins it
 git clone https://github.com/javocruz/retro-os.git
 cd retro-os
 pnpm install
-make images   # downloads FreeDOS and KolibriOS (GPL) and checks their SHA-256
 make dev      # http://localhost:5173
 ```
 
-Pick **FreeDOS** or **Mac OS 8.1** and press **Power on**.
+Pick **Mac OS 8.1** and press **Power on**. For the PCs too, run `make images` (downloads FreeDOS and KolibriOS,
+GPL, and checks their SHA-256) and start with `VITE_PCS=1 make dev`.
 
 Or run the production build in Docker, with the same headers production sends:
 
@@ -79,9 +79,10 @@ running; it talks to a `Machine`. More detail: [HANDBOOK.md](HANDBOOK.md) (the o
 
 ## PCs are off in the public build
 
-The production build shows only Mac and NeXT. The PC code (v86, FreeDOS, KolibriOS, bring-your-own Windows) stays
-in the repo for contributors: build with `VITE_PCS=1 pnpm build` (or `VITE_TEST_HOOKS=1`, which the Playwright
-tests use) to get the full 12-system timeline. v86 is only downloaded when a PC is picked.
+The production build shows only Mac and NeXT, and ships no PC software: no v86 code or WebAssembly, no BIOS
+files, no disk images (`make budgets` fails if any slip in). The PC code (v86, FreeDOS, KolibriOS, bring-your-own
+Windows) stays in the repo for contributors: build with `VITE_PCS=1 pnpm build` (or `VITE_TEST_HOOKS=1`, which
+the Playwright tests use) to get the full 12-system timeline.
 
 ![KolibriOS running inside a TestOS build with PCs on](docs/screenshots/readme-kolibrios.png)
 
@@ -95,8 +96,8 @@ tests use) to get the full 12-system timeline. v86 is only downloaded when a PC 
 
 ## What this project hosts, and what it never will
 
-TestOS hosts its own code, the v86 emulator and BIOS files, and two free operating systems (FreeDOS,
-KolibriOS). **It never hosts Apple or Microsoft software or ROMs.** Macs and NeXT run from Infinite Mac's public
+The public site hosts only TestOS's own code. A build with PCs on also serves the v86 emulator and BIOS files and
+two free operating systems (FreeDOS, KolibriOS). **It never hosts Apple or Microsoft software or ROMs.** Macs and NeXT run from Infinite Mac's public
 embed; Windows runs only from a disk image you supply from media you own, and that file never leaves your
 browser. Details in [docs/LEGAL.md](docs/LEGAL.md). Please don't open issues or PRs that add, link to or ask for
 copyrighted system images.

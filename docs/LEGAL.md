@@ -5,6 +5,9 @@ and the findings in docs/RESEARCH.md.
 
 ## What we host
 
+The public site hosts only our launcher code. The rows below the first are served only by builds with PCs on
+(`VITE_PCS=1`, test builds, self-hosters who opt in); the public build leaves them out (`make budgets` checks).
+
 | Thing                    | Licence      | Notes                                      |
 | ------------------------ | ------------ | ------------------------------------------ |
 | Our launcher code        | ours         |                                            |

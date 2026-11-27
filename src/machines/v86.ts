@@ -59,7 +59,17 @@ export function chooseDisk(engine: V86Engine, userImage: File | undefined): V86I
 /** v86's code (a separate chunk) and the URL of its WebAssembly, loaded once and shared by every boot. */
 let code: Promise<{ V86: typeof V86; wasmUrl: string }> | undefined;
 function loadV86Code() {
-  code ??= Promise.all([import("v86"), import("v86/build/v86.wasm?url")])
+  // The public build has no PCs (src/systems.ts). Testing the build flags inline, rather than importing
+  // PCS_ENABLED, lets the bundler see a constant and leave v86's JS and WebAssembly out of that build entirely.
+  const pcsBuilt =
+    import.meta.env.VITE_PCS === "1" ||
+    import.meta.env.VITE_TEST_HOOKS === "1" ||
+    import.meta.env.MODE === "test";
+  code ??= (
+    pcsBuilt
+      ? Promise.all([import("v86"), import("v86/build/v86.wasm?url")])
+      : Promise.reject(new Error("This build has no PC emulator (build with VITE_PCS=1)."))
+  )
     .then(([lib, wasm]) => ({ V86: lib.V86, wasmUrl: wasm.default }))
     .catch((err: unknown) => {
       code = undefined;

@@ -38,7 +38,8 @@ you need before working on an area.
   would orphan visitors' offline caches and settings.
 - The public build shows Mac and NeXT only. PCs (v86: FreeDOS, KolibriOS, Windows) are filtered out in
   src/systems.ts unless `VITE_PCS=1`, `VITE_TEST_HOOKS=1` or the test mode is set; smoke and visual builds use
-  `VITE_TEST_HOOKS=1`, so they still see PCs.
+  `VITE_TEST_HOOKS=1`, so they still see PCs. Public builds also ship no PC files: vite.config.ts drops
+  `emulators/` and `free-images/` from dist, and v86's chunk is tree-shaken out; `make budgets` checks both.
 - Infinite Mac frames are never keyboard-focusable (tabindex -1, no Enter-to-capture): the embed swallows Tab
   and hides Esc, so a keyboard user would be trapped. Macs are entered by click.
 - Every page is served cross-origin isolated (COOP/COEP in vite.config.ts and public/_headers).

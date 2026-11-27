@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
@@ -7,18 +7,26 @@ import { defineConfig } from "vitest/config";
 import { isolationHeaders, pagesHeadersFile, securityHeaders } from "./security-headers.ts";
 
 /**
- * Writes dist/_headers for Cloudflare Pages from the same definitions the preview server uses, and stamps the
- * service worker with this build's id.
+ * Writes dist/_headers for Cloudflare Pages from the same definitions the preview server uses, stamps the
+ * service worker with this build's id, and leaves the PC files (v86 BIOS, free disk images) out of builds
+ * without PCs, so the public site hosts no PC software (src/systems.ts `PCS_ENABLED`).
  */
 function pagesHeaders(): Plugin {
   let outDir = "dist";
+  let pcs = false;
   return {
     name: "retroos-pages-headers",
     apply: "build",
     configResolved(config) {
       outDir = resolve(config.root, config.build.outDir);
+      // Same rule as PCS_ENABLED in src/systems.ts; config.env holds the VITE_* values this build sees.
+      pcs = config.env.VITE_PCS === "1" || config.env.VITE_TEST_HOOKS === "1" || config.mode === "test";
     },
     closeBundle() {
+      if (!pcs) {
+        for (const dir of ["emulators", "free-images"])
+          rmSync(resolve(outDir, dir), { recursive: true, force: true });
+      }
       writeFileSync(resolve(outDir, "_headers"), pagesHeadersFile());
       // Give the service worker this build's id, so a release replaces the old app cache (public/sw.js).
       const sw = resolve(outDir, "sw.js");

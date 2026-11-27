@@ -8,8 +8,9 @@ emulators can't run.
 
 ```bash
 pnpm install --frozen-lockfile
-make images        # FreeDOS + KolibriOS into public/free-images/ (before the build, so they land in dist/)
-pnpm build         # dist/, including dist/_headers
+pnpm build         # dist/, including dist/_headers (Mac and NeXT only, like the public site)
+# With PCs: make images (FreeDOS + KolibriOS into public/free-images/), then VITE_PCS=1 pnpm build.
+# Docker: docker build --build-arg VITE_PCS=1 -t testos .
 ```
 
 The headers come from one file, [`security-headers.ts`](../security-headers.ts). The build turns it into
@@ -60,7 +61,8 @@ Serve `.wasm` as `application/wasm`, and compress it (about 2 MB → under 400 K
 ## Check it works
 
 1. Open the site, then the browser console, and run `crossOriginIsolated`. It must print `true`.
-2. Pick FreeDOS and press Power on: you should reach `A:\>` in a couple of seconds.
+2. Pick Mac OS 8.1 and press Power on: it should boot through Infinite Mac. On a build with PCs, FreeDOS should
+   reach `A:\>` in a couple of seconds.
 3. Optional: run the browser tests against your server.
 
    ```bash
