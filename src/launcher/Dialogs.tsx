@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
 /** Where takedown requests go (docs/LEGAL.md). */
-export const TAKEDOWN_EMAIL = "javiercruzvill123@gmail.com";
+export const TAKEDOWN_URL = "https://github.com/javocruz/retro-os/issues/new?template=takedown.yml";
 
 /** A native <dialog>: focus trap, Esc to close and a backdrop come from the browser. */
 export function Dialog({
@@ -25,11 +25,11 @@ export function Dialog({
 
   return (
     <dialog ref={ref} className="dialog" aria-label={title} onClose={onClose}>
-      <header className="dialog-head">
-        <h2>{title}</h2>
-        <button type="button" onClick={onClose} aria-label="Close">
+      <header className="dialog-head titlebar">
+        <button type="button" className="close-box" onClick={onClose} aria-label="Close">
           ×
         </button>
+        <h2 className="titlebar-text">{title}</h2>
       </header>
       <div className="dialog-body">{children}</div>
     </dialog>
@@ -105,8 +105,11 @@ export function LegalContent() {
       </p>
       <h3>Takedown</h3>
       <p>
-        If you own something on this site and want it removed, write to{" "}
-        <a href={`mailto:${TAKEDOWN_EMAIL}`}>{TAKEDOWN_EMAIL}</a> and we will remove it.
+        If you own something on this site and want it removed,{" "}
+        <a href={TAKEDOWN_URL} target="_blank" rel="noreferrer">
+          send a takedown request
+        </a>{" "}
+        and we will remove it.
       </p>
     </>
   );

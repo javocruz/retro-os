@@ -2,6 +2,27 @@
   "name": "retro-os",
   "private": true,
   "version": "0.0.0",
+  "description": "Boot real pre-2010 operating systems (classic Mac OS, NeXTSTEP, DOS, Windows from your own disk) in the browser, on a timeline you can scrub through.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/javocruz/retro-os.git"
+  },
+  "homepage": "https://github.com/javocruz/retro-os#readme",
+  "bugs": {
+    "url": "https://github.com/javocruz/retro-os/issues"
+  },
+  "keywords": [
+    "emulator",
+    "webassembly",
+    "retro",
+    "operating-system",
+    "v86",
+    "infinite-mac",
+    "classic-mac",
+    "dos",
+    "browser"
+  ],
   "type": "module",
   "packageManager": "pnpm@9.15.9",
   "scripts": {

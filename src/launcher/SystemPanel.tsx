@@ -59,61 +59,67 @@ export function SystemPanel({
   const headingId = useId();
 
   return (
-    <article className="panel" aria-labelledby={headingId}>
-      <p className="panel-meta">
-        <span>{spec.year}</span>
-        <span aria-hidden="true"> · </span>
-        <span>{sourceLabel(spec)}</span>
-      </p>
-      <h2 id={headingId} className="panel-title">
-        {spec.name}
-      </h2>
-      <p className="panel-notes">{spec.notes}</p>
-      {spec.caveat && <p className="panel-caveat">{spec.caveat}</p>}
-      {notice && (
-        <p className="panel-notice" role="status" data-level={notice.level}>
-          {notice.message}
+    <article className="panel window" aria-labelledby={headingId}>
+      <div className="titlebar" aria-hidden="true">
+        <span className="close-box" />
+        <span className="titlebar-text">{spec.name}</span>
+      </div>
+      <div className="window-body">
+        <p className="panel-meta">
+          <span>{spec.year}</span>
+          <span aria-hidden="true"> · </span>
+          <span>{sourceLabel(spec)}</span>
         </p>
-      )}
-      {saveNotice && (
-        <p className="panel-notice" role="status" data-level="slow">
-          {saveNotice}
-        </p>
-      )}
-      <TryList spec={spec} />
+        <h2 id={headingId} className="panel-title">
+          {spec.name}
+        </h2>
+        <p className="panel-notes">{spec.notes}</p>
+        {spec.caveat && <p className="panel-caveat">{spec.caveat}</p>}
+        {notice && (
+          <p className="panel-notice" role="status" data-level={notice.level}>
+            {notice.message}
+          </p>
+        )}
+        {saveNotice && (
+          <p className="panel-notice" role="status" data-level="slow">
+            {saveNotice}
+          </p>
+        )}
+        <TryList spec={spec} />
 
-      {needsImage && <ImagePicker spec={spec} byo={byo} onPick={onPickImage} onForget={onForgetImage} />}
+        {needsImage && <ImagePicker spec={spec} byo={byo} onPick={onPickImage} onForget={onForgetImage} />}
 
-      <button type="button" className="power" onClick={onPowerOn} disabled={!canBoot}>
-        <span className="power-glyph" aria-hidden="true" />
-        {saved && canBoot ? "Resume" : "Power on"}
-      </button>
-      {saved && canBoot && (
-        <p className="panel-resume">
-          Picks up where you left off ({formatSavedAt(saved.savedAt)}).{" "}
-          <button type="button" className="link-button" onClick={onStartFresh}>
-            Start fresh instead
-          </button>
-        </p>
-      )}
-      {spec.distribution === "infinite-mac-embed" && (
-        <p className="panel-credit">
-          The real system, running in{" "}
-          <a href="https://infinitemac.org" target="_blank" rel="noreferrer">
-            Infinite Mac
-          </a>
-          's emulators.
-        </p>
-      )}
-      {spec.distribution === "hosted-free" && (
-        <p className="panel-credit">
-          Free software, running in the{" "}
-          <a href="https://github.com/copy/v86" target="_blank" rel="noreferrer">
-            v86
-          </a>{" "}
-          PC emulator.
-        </p>
-      )}
+        <button type="button" className="power" onClick={onPowerOn} disabled={!canBoot}>
+          <span className="power-glyph" aria-hidden="true" />
+          {saved && canBoot ? "Resume" : "Power on"}
+        </button>
+        {saved && canBoot && (
+          <p className="panel-resume">
+            Picks up where you left off ({formatSavedAt(saved.savedAt)}).{" "}
+            <button type="button" className="link-button" onClick={onStartFresh}>
+              Start fresh instead
+            </button>
+          </p>
+        )}
+        {spec.distribution === "infinite-mac-embed" && (
+          <p className="panel-credit">
+            The real system, running in{" "}
+            <a href="https://infinitemac.org" target="_blank" rel="noreferrer">
+              Infinite Mac
+            </a>
+            's emulators.
+          </p>
+        )}
+        {spec.distribution === "hosted-free" && (
+          <p className="panel-credit">
+            Free software, running in the{" "}
+            <a href="https://github.com/copy/v86" target="_blank" rel="noreferrer">
+              v86
+            </a>{" "}
+            PC emulator.
+          </p>
+        )}
+      </div>
     </article>
   );
 }

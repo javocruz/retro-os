@@ -1,0 +1,56 @@
+name: Bug report
+description: Something doesn't boot, crashes, or behaves wrongly.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please don't attach or link Apple/Microsoft disk images or ROMs.
+  - type: input
+    id: system
+    attributes:
+      label: Which system?
+      placeholder: e.g. FreeDOS, Mac OS 8.1, Windows 98 (my own disk)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Pick …
+        3. Press Power on …
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: e.g. Firefox 140 on macOS 15
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where were you running it?
+      options:
+        - The public site
+        - Self-hosted (Docker)
+        - Self-hosted (other)
+        - Local dev server (make dev)
+  - type: textarea
+    id: about
+    attributes:
+      label: Capabilities from the About dialog
+      description: Open About and copy the capability list (cross-origin isolation, OPFS, …).
+      render: text
+  - type: textarea
+    id: console
+    attributes:
+      label: Console errors, if any
+      render: text

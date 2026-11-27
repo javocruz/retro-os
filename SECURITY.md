@@ -2,8 +2,13 @@
 
 ## Reporting a problem
 
-Please email javiercruzvill123@gmail.com with what you found and how to reproduce it. Please don't open a public
-issue for security problems. You'll get a reply within a week.
+Please report it privately through GitHub: **Security → Report a vulnerability**
+(https://github.com/javocruz/retro-os/security/advisories/new). Include what you found and how to reproduce it.
+Please don't open a public issue for security problems. You'll get a reply within a week.
+
+## Supported versions
+
+Only the latest `main` (and the site built from it) gets security fixes.
 
 ## What TestOS does to stay safe
 

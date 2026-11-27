@@ -42,6 +42,8 @@ export function Stage({
   onPrev,
   onNext,
   onPowerOff,
+  exitRequest = 0,
+  onExit,
 }: {
   spec: SystemSpec;
   userImage?: File;
@@ -61,6 +63,9 @@ export function Stage({
   onPrev(clickedAt: number): void;
   onNext(clickedAt: number): void;
   onPowerOff(): void;
+  /** Bumped by the launcher when the visitor picks another system: save, then call `onExit`. */
+  exitRequest?: number;
+  onExit?(): void;
 }) {
   // Test hook for the error boundary (roadmap 8.4); simulates a crash, changes nothing else.
   if (debugFlag("crash-stage")) throw new Error("Simulated crash (debug=crash-stage)");
@@ -99,6 +104,15 @@ export function Stage({
     }
     then(clickedAt);
   };
+  // Only requests made after this stage mounted count; an older count must not switch a new machine off.
+  const handledExit = useRef(exitRequest);
+  useEffect(() => {
+    if (exitRequest === handledExit.current) return;
+    handledExit.current = exitRequest;
+    void leave(() => onExit?.());
+    // `leave` is recreated every render; only a new request should trigger it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exitRequest]);
   const [captured, setCaptured] = useState(false);
   const restartNow = () =>
     setRestart({ id: spec.id, count: (restarted?.count ?? 0) + 1, at: performance.now() });

@@ -7,7 +7,7 @@
 - `make screenshots` writes docs/screenshots/*.png (390px and 1440px). Not part of smoke.
 - Test a deployed app: `BASE_URL=https://... make smoke` (no local server is started).
 - Edit the webServer command in playwright.config.ts for your stack (Vite preview vs `next start`).
-- Don't add `playwright-core` directly; `@playwright/test` brings it (judges flag unused deps).
+- Don't add `playwright-core` directly; `@playwright/test` brings it (unused dependencies get flagged).
 - Containers meant to scroll sideways (carousels, chip rows, tab strips) need `data-allow-overflow`
   AND a visible cue that they scroll (edge-fade mask or a partly visible next item).
 - Pin Playwright to the browsers you have: `ls ~/Library/Caches/ms-playwright` (preflight prints it), then
