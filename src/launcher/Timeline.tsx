@@ -61,6 +61,10 @@ export function Timeline({
 
   return (
     <section className="timeline" aria-label="Timeline of operating systems, 1984 to 2009">
+      <div className="titlebar" aria-hidden="true">
+        <span className="close-box" />
+        <span className="titlebar-text">Timeline, 1984 to 2009</span>
+      </div>
       <div className="timeline-rails" aria-hidden="true">
         <span className="rail-label rail-label-apple">Mac &amp; NeXT</span>
         <span className="rail-label rail-label-pc">PC</span>

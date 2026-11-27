@@ -12,6 +12,7 @@ import { LINGER_MS, prefetchFor } from "./prefetch";
 import { Stage } from "./Stage";
 import { StorageContent } from "./StorageContent";
 import { SystemPanel, type ByoState, type PickedImage } from "./SystemPanel";
+import logo from "./logo.svg";
 import { Timeline } from "./Timeline";
 import { neighbour, systemFromSearch } from "./timeline-layout";
 
@@ -297,6 +298,7 @@ export function Launcher() {
     <div className="app">
       <header className="top">
         <p className="wordmark">
+          <img className="wordmark-logo" src={logo} alt="" width="16" height="16" />
           Test<span>OS</span>
         </p>
         <p className="tagline">Real operating systems, 1984 to 2009, running in your browser.</p>
@@ -322,6 +324,7 @@ export function Launcher() {
             Legal
           </button>
         </nav>
+        <Clock />
       </header>
 
       <p className="small-screen-note">
@@ -403,5 +406,19 @@ export function Launcher() {
         <LegalContent />
       </Dialog>
     </div>
+  );
+}
+
+/** The menu bar clock: local time, refreshed twice a minute. Decorative, so it stays out of the accessibility tree. */
+function Clock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <span className="clock" aria-hidden="true">
+      {now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+    </span>
   );
 }
