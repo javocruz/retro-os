@@ -113,3 +113,13 @@ committed and pushed at cb31f7d; `make check` passed.
   style originally instead.
 - Build `dist/` only after `make images`, or the free PCs hang at "Booting from Floppy" (images missing).
 - 6 smoke tests fail against any production build by design (need `VITE_TEST_HOOKS=1` or local files).
+
+## Session 2 (2026-11-27)
+
+- Owner answers: takedown contact = GitHub issue form; redesign = Platinum-inspired, plan first.
+- Done: Gmail removed from the tree (`takedown.yml` issue form, `TAKEDOWN_URL` in Dialogs.tsx, SECURITY,
+  LEGAL, CODE_OF_CONDUCT, issue config, smoke test); `takedown` label created; `make check` and the demo-flow
+  smoke test pass. Commit 5751e9e.
+- Open: the email is still in `main`'s history (08727fb, 8260f6e). Going public exposes it unless history is
+  rewritten (owner decides).
+- Redesign plan: docs/plans/2026-11-27-launcher-theme.md, waiting on the owner's OK.
