@@ -85,6 +85,14 @@ tests use) to get the full 12-system timeline. v86 is only downloaded when a PC 
 
 ![KolibriOS running inside a TestOS build with PCs on](docs/screenshots/readme-kolibrios.png)
 
+## Known limitations
+
+- **Macs and NeXT need a mouse to enter.** Infinite Mac's embed swallows Tab and hides Esc from the page around
+  it, so a keyboard user who tabbed into it could not get back out. To avoid that trap, the Mac screen is left out
+  of the tab order: click it to use it, click outside it to leave. The launcher itself (timeline, Power on, the
+  overlay bar, dialogs) works fully from the keyboard.
+- Macs and NeXT need a connection, since they run on infinitemac.org.
+
 ## What this project hosts, and what it never will
 
 TestOS hosts its own code, the v86 emulator and BIOS files, and two free operating systems (FreeDOS,

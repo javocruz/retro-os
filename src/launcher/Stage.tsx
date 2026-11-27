@@ -211,7 +211,7 @@ export function Stage({
           Power off
         </button>
       </div>
-      {/* Focusable so keyboard-only visitors can hand the machine the keyboard too (Tab to it, Enter). */}
+      {/* PCs: focusable so keyboard-only visitors can hand the machine the keyboard too (Tab to it, Enter). */}
       <div
         className="stage-screen crt"
         role={keyboardHandoff ? "application" : undefined}

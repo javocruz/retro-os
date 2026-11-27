@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SYSTEMS, publicRoster } from "../systems";
-import { ROSTER } from "../systems";
+import { ROSTER, SYSTEMS, publicRoster } from "../systems";
 import {
   EDGE,
   FIRST_YEAR,

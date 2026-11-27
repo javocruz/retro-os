@@ -279,6 +279,22 @@ describe("Infinite Mac boot health", () => {
     await assertion;
   });
 
+  it("keeps the frame out of the tab order, since the embed traps Tab and hides Esc", async () => {
+    const { result } = boot({ isOnline: () => true, probe: reachable });
+    loaded();
+    await result;
+    expect((dom.iframe as unknown as { tabIndex?: number }).tabIndex).toBe(-1);
+  });
+
+  it("never points visitors at PCs, which the public site doesn't show", async () => {
+    expect(OFFLINE_MESSAGE).not.toMatch(/\bPCs?\b/);
+    expect(UNREACHABLE_MESSAGE).not.toMatch(/\bPCs?\b/);
+    const { result } = boot({ isOnline: () => true, probe: reachable, hardTimeoutMs: 5000 });
+    const assertion = expect(result).rejects.toThrow(/^(?!.*\bPCs?\b)/);
+    await vi.advanceTimersByTimeAsync(5000);
+    await assertion;
+  });
+
   it("stops its timers once loaded", async () => {
     const { result, labels } = boot({
       isOnline: () => true,

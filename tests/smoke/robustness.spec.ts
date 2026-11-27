@@ -87,7 +87,7 @@ test("a Mac says it needs a connection when the visitor is offline, and the cont
   // Recoverable: Restart tries again, and the era arrows still move on.
   await page.getByRole("button", { name: "Restart" }).click();
   await expect(alert).toContainText("You're offline");
-  // Next era leaves the failed Mac (the next system on the timeline is a bring-your-own PC).
+  // Next era leaves the failed Mac (in this test build, the next system on the timeline is a bring-your-own PC).
   await page.getByRole("button", { name: "Next era" }).click();
   await expect(page.getByRole("heading", { name: "Windows 3.1" })).toBeVisible();
 });
