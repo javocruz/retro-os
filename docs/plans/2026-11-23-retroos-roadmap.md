@@ -140,6 +140,7 @@ Groundwork the later milestones rely on.
   changed before visitors do. (M)
 - **11.2 Visual regression:** Playwright screenshot comparisons of the launcher states (panel, running,
   bring-your-own, error, phone). (S)
+  Status: done locally (tests/visual, `make visual`); CI job added, not yet run on GitHub.
 - **11.3 Soak test:** 100 switches across PCs nightly, checking live emulator count and heap growth; Mac switches
   check that no iframes or message listeners are left behind. (S)
 - **11.4 Coverage floor:** 85% lines on the code with no UI (storage, layout, adapters' helpers), enforced in CI.

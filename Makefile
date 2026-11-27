@@ -1,6 +1,6 @@
 # Commands agents (and you) run. AGENTS.md points here.
 # Auto-detects Python (pyproject.toml) and JS/TS (package.json); edit freely.
-.PHONY: dev test check fmt lint typecheck smoke screenshots eval verify-clean images budgets
+.PHONY: dev test check fmt lint typecheck smoke screenshots eval verify-clean images budgets visual visual-update
 .DEFAULT_GOAL := dev
 
 # Freely licensed test systems (GPL) served from public/free-images/ (gitignored). Downloaded from v86's
@@ -97,3 +97,16 @@ verify-clean:
 budgets:
 	pnpm -s build >/dev/null
 	pnpm -s exec node scripts/check-budgets.mjs
+
+# Visual regression (tests/visual): runs in the same Playwright image as CI (same digest in ci.yml), as amd64 like
+# the CI runners, so fonts and rasterising match pixel for pixel; emulated on Apple silicon, so it is slower.
+# Linux node_modules live in a Docker volume, so the macOS ones are untouched. `visual-update` rewrites baselines.
+# v1.59.1-noble, the linux/amd64 image by its own digest (Docker Desktop can't pull a foreign-arch tag@digest).
+PLAYWRIGHT_IMAGE := mcr.microsoft.com/playwright@sha256:eac9b0a5312cdab40ee8c2429df5bf19bffdccf8f3bf3c42268e173f97541645
+VISUAL_RUN = docker run --rm --platform linux/amd64 --ipc=host -e CI=1 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+	-v "$(CURDIR)":/work -v retroos-visual-node-modules-amd64:/work/node_modules -w /work $(PLAYWRIGHT_IMAGE) \
+	bash -c "corepack enable && pnpm install --frozen-lockfile --silent --store-dir /work/node_modules/.pnpm-store && pnpm exec playwright test tests/visual $(1)"
+visual: images
+	$(call VISUAL_RUN)
+visual-update: images
+	$(call VISUAL_RUN,--update-snapshots)
