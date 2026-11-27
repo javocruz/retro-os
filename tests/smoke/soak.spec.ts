@@ -105,7 +105,7 @@ test("100 Mac and NeXT switches leave no frames or message listeners behind", as
   console.log(
     `JS heap: ${heapBefore.toFixed(1)} MB after 1 Mac boot, ${heapAfter.toFixed(1)} MB after ${SWITCHES}`,
   );
-  expect(heapAfter - heapBefore).toBeLessThan(10);
+  expect(heapAfter - heapBefore).toBeLessThan(3);
 });
 
 test("100 PC switches leave no emulator behind", async ({ page, browserName }) => {
@@ -126,6 +126,8 @@ test("100 PC switches leave no emulator behind", async ({ page, browserName }) =
 
   await page.goto("/?system=freedos");
   await bootAndLeave(/FreeDOS/);
+  // A PC holds emulator memory while it runs; otherwise the final "0 left" check proves nothing.
+  expect(perMachine).toBeGreaterThan(0);
   const heapBefore = await jsHeapMb(cdp);
   for (let i = 1; i < SWITCHES; i++) await bootAndLeave(i % 2 ? /KolibriOS/ : /FreeDOS/);
 
@@ -134,5 +136,5 @@ test("100 PC switches leave no emulator behind", async ({ page, browserName }) =
   console.log(
     `JS heap: ${heapBefore.toFixed(1)} MB after 1 PC boot, ${heapAfter.toFixed(1)} MB after ${SWITCHES}`,
   );
-  expect(heapAfter - heapBefore).toBeLessThan(20);
+  expect(heapAfter - heapBefore).toBeLessThan(3);
 });

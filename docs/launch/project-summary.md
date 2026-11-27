@@ -1,7 +1,7 @@
 # TestOS: project summary for the portfolio
 
-Hand this file to the website agent. It has everything needed for an open-source project entry; nothing here
-needs checking against the code.
+Hand this file to the website agent. It has everything needed for an open-source project entry. Numbers are as
+of 2026-11-28 (commit on `feat/stress-test`); re-run `make check`, `make budgets` and `make smoke` to refresh them.
 
 ## One line
 
@@ -36,9 +36,10 @@ GitHub Actions.
   swapped by the launcher without a reload.
 - **Small and fast**: the launcher's first load is 86 KB of JavaScript (gzip) against a 90 KB budget enforced
   in CI; emulator code loads only on demand.
-- **Leak-tested**: 100 Mac switches and 100 PC switches leave no frames, listeners or emulator memory behind,
-  with the JS heap growing under 1 MB.
-- **Tested in three browser engines**: 200+ unit tests at ~92% line coverage, 40+ Playwright browser tests,
+- **Leak-tested**: nightly soak tests switch systems 100 times and fail if anything is left behind. Mac
+  switches (against a stubbed embed) leave no frames or message listeners; PC switches (test build) leave no
+  emulator memory. Measured JS heap growth was about 1 MB per 100 switches.
+- **Tested in three browser engines**: about 200 unit tests at ~92% line coverage, 40+ Playwright browser tests,
   a keyboard-only test with axe accessibility checks, and pixel-compared screenshots.
 - **Secure by default**: cross-origin isolation (needed for threaded WebAssembly), a strict Content Security
   Policy, a sandboxed Mac frame, pinned CI actions and a dependency audit in CI.
