@@ -216,7 +216,9 @@ export function Stage({
         onPointerDown={() => capture(true)}
         onKeyDown={(e) => {
           if (captured || e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+          // Stop here: otherwise v86's own window listener sees this key with input just enabled and types it.
           e.preventDefault();
+          e.stopPropagation();
           capture(true);
         }}
       >

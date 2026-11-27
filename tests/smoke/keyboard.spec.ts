@@ -83,8 +83,13 @@ test("the demo flow works with the keyboard alone", async ({ page }) => {
     await expectNoSeriousA11y(page, "running");
 
     await tabTo(page, screen);
+    const prompts = async () => ((await text.innerText()).match(/A:\\>/g) ?? []).length;
+    const before = await prompts();
     await page.keyboard.press("Enter");
     await expect(page.getByText("Hold Esc to release keyboard and mouse", { exact: true })).toBeVisible();
+    // The Enter that hands over the keyboard must not reach the guest (it would print a fresh prompt).
+    await page.waitForTimeout(500);
+    expect(await prompts(), "the capturing Enter reached the guest").toBe(before);
     await page.keyboard.type("echo keys-only", { delay: 30 });
     await page.keyboard.press("Enter");
     await expect(text).toContainText("keys-only");
