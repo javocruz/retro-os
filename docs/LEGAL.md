@@ -35,13 +35,12 @@ and the findings in docs/RESEARCH.md.
 
 ## Takedown
 
-The launcher links to a takedown page with a contact address and the promise to remove anything on request,
-like the Virtual OS Museum. Contact: javiercruzvill123@gmail.com (in the Legal dialog, `TAKEDOWN_EMAIL` in
-src/launcher/Dialogs.tsx).
+The Legal dialog promises to remove anything on request, like the Virtual OS Museum, and links to the
+[takedown request form](https://github.com/javocruz/retro-os/issues/new?template=takedown.yml) (a GitHub issue form; `TAKEDOWN_URL` in src/launcher/Dialogs.tsx). Requests are
+public issues, so the form asks people to leave out private details.
 
 ## Before launch
 
-- [x] Contact address for takedowns.
-- [ ] Courtesy note to Infinite Mac's maintainer about embedding at our expected traffic. Drafted in the
-      owner's Gmail (no recipient yet); not sent.
+- [x] Takedown request form.
+- [x] Courtesy note to Infinite Mac's maintainer: skipped by the owner's decision (2026-11-27).
 - [x] Visible credit to Infinite Mac and v86 in the launcher (About panel and each system's panel).

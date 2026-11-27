@@ -4,8 +4,7 @@
 
 Please report it privately through GitHub: **Security → Report a vulnerability**
 (https://github.com/javocruz/retro-os/security/advisories/new). Include what you found and how to reproduce it.
-If you can't use GitHub, email javiercruzvill123@gmail.com. Please don't open a public issue for security
-problems. You'll get a reply within a week.
+Please don't open a public issue for security problems. You'll get a reply within a week.
 
 ## Supported versions
 

@@ -3,6 +3,3 @@ contact_links:
   - name: Security problem
     url: https://github.com/javocruz/retro-os/security/advisories/new
     about: Report security problems privately, not in a public issue.
-  - name: Takedown or legal request
-    url: https://github.com/javocruz/retro-os/blob/main/docs/LEGAL.md#takedown
-    about: Contact details for takedown requests.
