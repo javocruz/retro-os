@@ -168,9 +168,24 @@ test("a deep link selects a system but never boots it", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Mac OS 8.1" })).toBeVisible();
 });
 
-test("a Mac boots through the Infinite Mac embed", async ({ page }) => {
-  test.skip(!process.env.EMBED, "needs infinitemac.org; run with EMBED=1");
-  await page.goto("/?system=system-1");
-  await page.getByRole("button", { name: "Power on" }).click();
-  await expect(page.locator(".machine")).toHaveAttribute("data-status", "running", { timeout: 60_000 });
-});
+// Every Mac and NeXT once (launch stress test). Heavy systems download hundreds of MB, so they get longer.
+for (const [id, minutes] of [
+  ["system-1", 1],
+  ["macos-7.5.3", 2],
+  ["macos-8.1", 2],
+  ["macos-9.2.2", 2],
+  ["nextstep-3.3", 4],
+  ["macosx-10.4", 4],
+] as const) {
+  test(`${id} boots through the Infinite Mac embed`, async ({ page }) => {
+    test.skip(!process.env.EMBED, "needs infinitemac.org; run with EMBED=1");
+    test.setTimeout((minutes + 1) * 60_000);
+    await page.goto(`/?system=${id}`);
+    await page.getByRole("button", { name: "Power on" }).click();
+    await expect(page.locator(".machine")).toHaveAttribute("data-status", "running", {
+      timeout: minutes * 60_000,
+    });
+    await page.getByRole("button", { name: "Power off" }).click();
+    await expect(page.locator("iframe.machine-frame")).toHaveCount(0);
+  });
+}
