@@ -80,3 +80,36 @@ at least one host.
 - Launch post (Show HN): draft prepared, posting is the owner's (needs their HN account). Best after the
   public site is live, since HN readers click the demo first.
 - SECURITY.md and LEGAL.md (and the Legal dialog) publish the owner's personal email; consider a project alias.
+
+## Handoff (2026-11-27, end of session 1)
+
+**Goal:** merge PR #10 (https://github.com/javocruz/retro-os/pull/10) and make the repo public. Before that,
+the owner wants an Apple-flavoured launcher look ("a new OS version"), and their Gmail removed.
+
+**Owner decisions (2026-11-27):** skip the Infinite Mac courtesy note; remove the personal Gmail everywhere;
+merge and go public **after** the redesign.
+
+**In progress:** nothing half-done. Branch `feat/open-source` (worktree `.claude/worktrees/open-source`) is
+committed and pushed at cb31f7d; `make check` passed.
+
+**Next steps (in order, each waits on the owner's answers below):**
+
+1. Remove the Gmail: `SECURITY.md` (GitHub private reporting only), `docs/LEGAL.md` "Takedown",
+   `src/launcher/Dialogs.tsx` `TAKEDOWN_EMAIL`, `CODE_OF_CONDUCT.md` (points at LEGAL), `.github/ISSUE_TEMPLATE/config.yml`.
+   Needs a replacement takedown contact (project alias, or a GitHub issue form).
+2. Launcher redesign: an original "Platinum-inspired" theme (grey bevels, striped title bars, a freely
+   licensed pixel font) drawn in our own CSS/SVG, branded as a TestOS version. Plan it, get the owner's OK,
+   then delegate to the `worker` subagent. Coordinate with the website agent: `src/**` is their lane.
+3. Run the `reviewer` subagent on the branch(es), then merge PR #10.
+4. Make public: `gh repo edit javocruz/retro-os --visibility public --accept-visibility-change-consequences`,
+   enable private vulnerability reporting, branch protection on main, description/topics, tag + release v0.1.0.
+5. Show HN: draft is in the session-1 reply; owner posts it from their account once the site is live.
+
+**Gotchas found:**
+
+- The only "Mac assets we already have" are in `research/infinite-mac` (gitignored clone): Platinum button
+  PNGs (`src/Images/Platinum*.png`), `Art/*.acorn`, `src/Fonts`. They are Apple-derived; copying them into a
+  public MIT repo breaks AGENTS.md (no Apple trademarks/logos in our branding) and LEGAL.md. Recreate the
+  style originally instead.
+- Build `dist/` only after `make images`, or the free PCs hang at "Booting from Floppy" (images missing).
+- 6 smoke tests fail against any production build by design (need `VITE_TEST_HOOKS=1` or local files).
