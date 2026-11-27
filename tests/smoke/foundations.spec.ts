@@ -201,3 +201,17 @@ test("returning to a restarted system resumes it and times the boot from the ret
   );
   expect(Math.abs(powerOns.at(-1)! - backAt)).toBeLessThan(50);
 });
+
+test("picking another system while one runs switches the running one off", async ({ page }) => {
+  await page.goto("/?system=freedos");
+  await page.getByRole("button", { name: /Power on|Resume/ }).click();
+  await expect(page.locator(".v86-text")).toContainText("A:\\>", { timeout: 30_000 });
+  await page.keyboard.down("Escape");
+  await page.waitForTimeout(1_000);
+  await page.keyboard.up("Escape");
+
+  await page.getByRole("option", { name: /KolibriOS/ }).click();
+  await expect(page.getByRole("toolbar", { name: "FreeDOS controls" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "KolibriOS" })).toBeVisible();
+  await expect(page.getByRole("option", { name: /running/ })).toHaveCount(0);
+});

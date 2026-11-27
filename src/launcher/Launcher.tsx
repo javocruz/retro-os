@@ -12,6 +12,7 @@ import { LINGER_MS, prefetchFor } from "./prefetch";
 import { Stage } from "./Stage";
 import { StorageContent } from "./StorageContent";
 import { SystemPanel, type ByoState, type PickedImage } from "./SystemPanel";
+import logo from "./logo.svg";
 import { Timeline } from "./Timeline";
 import { neighbour, systemFromSearch } from "./timeline-layout";
 
@@ -228,6 +229,16 @@ export function Launcher() {
     });
   };
 
+  // Picking another system while one runs switches the running one off (saving it first, in Stage).
+  const [exitRequest, setExitRequest] = useState(0);
+  const select = (id: string) => {
+    setSelectedId(id);
+    if (poweredId && id !== poweredId) setExitRequest((n) => n + 1);
+  };
+  /** Switch off `leaving`, unless something else (a double-click's Power on) has replaced it meanwhile. */
+  const exitTo = (leaving: string) =>
+    afterSwitchOff(() => setPoweredId((current) => (current === leaving ? undefined : current)));
+
   const step = (dir: -1 | 1, clickedAt: number) => {
     if (!poweredId) return;
     void powerOn(neighbour(poweredId, dir).id, clickedAt);
@@ -297,6 +308,7 @@ export function Launcher() {
     <div className="app">
       <header className="top">
         <p className="wordmark">
+          <img className="wordmark-logo" src={logo} alt="" width="16" height="16" />
           Test<span>OS</span>
         </p>
         <p className="tagline">Real operating systems, 1984 to 2009, running in your browser.</p>
@@ -322,6 +334,7 @@ export function Launcher() {
             Legal
           </button>
         </nav>
+        <Clock />
       </header>
 
       <p className="small-screen-note">
@@ -349,6 +362,8 @@ export function Launcher() {
               onPrev={(at) => step(-1, at)}
               onNext={(at) => step(1, at)}
               onPowerOff={() => afterSwitchOff(() => setPoweredId(undefined))}
+              exitRequest={exitRequest}
+              onExit={() => exitTo(powered.id)}
             />
           </ErrorBoundary>
         ) : (
@@ -379,7 +394,7 @@ export function Launcher() {
       <Timeline
         selectedId={selectedId}
         poweredId={poweredId}
-        onSelect={setSelectedId}
+        onSelect={select}
         onPowerOn={(id) => void powerOn(id)}
       />
 
@@ -403,5 +418,19 @@ export function Launcher() {
         <LegalContent />
       </Dialog>
     </div>
+  );
+}
+
+/** The menu bar clock: local time, refreshed twice a minute. Decorative, so it stays out of the accessibility tree. */
+function Clock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <span className="clock" aria-hidden="true">
+      {now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+    </span>
   );
 }

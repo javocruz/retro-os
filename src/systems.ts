@@ -5,7 +5,7 @@ import type { SystemSpec } from "./machines/types";
  * Windows is bring-your-own-image on v86; FreeDOS and KolibriOS are freely licensed and hosted by us so
  * every visitor can try a real PC without supplying anything.
  */
-export const SYSTEMS: readonly SystemSpec[] = [
+const ROSTER: readonly SystemSpec[] = [
   {
     id: "system-1",
     name: "System 1",
@@ -240,6 +240,17 @@ export const SYSTEMS: readonly SystemSpec[] = [
     byoHint: "A hard-disk image with Windows XP installed and the PC type set to Standard PC.",
   },
 ];
+
+/**
+ * Windows (bring your own disk) is held back for a future version. Test builds keep it so its flows stay
+ * covered, and `VITE_WINDOWS=1` turns it on in any build.
+ */
+export const WINDOWS_ENABLED =
+  import.meta.env.VITE_WINDOWS === "1" ||
+  import.meta.env.VITE_TEST_HOOKS === "1" ||
+  import.meta.env.MODE === "test";
+
+export const SYSTEMS: readonly SystemSpec[] = ROSTER.filter((s) => WINDOWS_ENABLED || s.family !== "windows");
 
 export const SYSTEMS_BY_ID: ReadonlyMap<string, SystemSpec> = new Map(SYSTEMS.map((s) => [s.id, s]));
 

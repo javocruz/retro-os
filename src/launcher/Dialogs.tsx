@@ -25,11 +25,11 @@ export function Dialog({
 
   return (
     <dialog ref={ref} className="dialog" aria-label={title} onClose={onClose}>
-      <header className="dialog-head">
-        <h2>{title}</h2>
-        <button type="button" onClick={onClose} aria-label="Close">
+      <header className="dialog-head titlebar">
+        <button type="button" className="close-box" onClick={onClose} aria-label="Close">
           ×
         </button>
+        <h2 className="titlebar-text">{title}</h2>
       </header>
       <div className="dialog-body">{children}</div>
     </dialog>
