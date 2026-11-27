@@ -618,6 +618,20 @@ input:focus-visible + .file-button,
 .rail-label-pc {
   color: var(--pc);
 }
+/* No PC rail (the public build): one rail, axis near the bottom, no height reserved for the empty half. */
+.timeline[data-one-rail] .timeline-rails {
+  grid-template-rows: 1fr;
+}
+.timeline[data-one-rail] .timeline-track {
+  height: 132px;
+}
+.timeline[data-one-rail] .timeline-axis {
+  top: auto;
+  bottom: 1.4rem;
+}
+.timeline[data-one-rail] .card-apple {
+  bottom: calc(1.4rem + 14px);
+}
 .timeline-scroller {
   overflow-x: auto;
   overflow-y: hidden;

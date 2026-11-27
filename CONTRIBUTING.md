@@ -21,9 +21,9 @@ You need [pnpm](https://pnpm.io) 9 and, for the browser tests, the Playwright br
 
 ```bash
 pnpm install
-make images                                  # FreeDOS + KolibriOS
+make images                                  # FreeDOS + KolibriOS (needed by make smoke)
 pnpm exec playwright install chromium        # once, for make smoke
-make dev                                     # http://localhost:5173
+make dev                                     # http://localhost:5173 (Mac and NeXT; VITE_PCS=1 make dev for PCs)
 ```
 
 `bash scripts/preflight.sh` checks your Node, pnpm and Python versions if something looks off.

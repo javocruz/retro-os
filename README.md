@@ -1,22 +1,22 @@
 # TestOS
 
-**Real operating systems from 1984 to 2009, booting in your browser.** Pick an era on a timeline and the
-actual OS from that year starts up: classic Mac OS and NeXTSTEP through [Infinite Mac](https://infinitemac.org),
-PCs through [v86](https://github.com/copy/v86). Nothing is redrawn or imitated: it's the original code running in
-WebAssembly emulators.
+**Real Mac and NeXT operating systems from 1984 to 2005, booting in your browser.** Pick an era on a timeline and
+the actual OS from that year starts up: classic Mac OS, NeXTSTEP and Mac OS X through
+[Infinite Mac](https://infinitemac.org). Nothing is redrawn or imitated: it's the original code running in
+WebAssembly emulators. PC support (FreeDOS, KolibriOS, bring-your-own Windows on
+[v86](https://github.com/copy/v86)) is built and tested but not shown on the public site; see below.
 
 [![CI](https://github.com/javocruz/retro-os/actions/workflows/ci.yml/badge.svg)](https://github.com/javocruz/retro-os/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-![The TestOS launcher: a timeline from 1984 to 2009 with Mac and NeXT systems above the line and PCs below](docs/screenshots/readme-launcher.png)
-
-![KolibriOS running inside TestOS](docs/screenshots/readme-kolibrios.png)
+![The TestOS launcher: Mac OS 8.1 selected on a timeline of Mac and NeXT systems from 1984 to 2005](docs/screenshots/readme-launcher.png)
 
 ## What you get
 
-- **12 systems on one timeline**: System 1, System 7.5.3, Mac OS 8.1, Mac OS 9.2.2, NeXTSTEP 3.3 and
-  Mac OS X 10.4 (through Infinite Mac's embed); FreeDOS and KolibriOS (free, hosted by TestOS); Windows 3.1, 95,
-  98 and XP from **your own disk image**.
+- **6 systems on the public timeline**: System 1, System 7.5.3, Mac OS 8.1, Mac OS 9.2.2, NeXTSTEP 3.3 and
+  Mac OS X 10.4 (through Infinite Mac's embed).
+- **6 more behind a flag** (`VITE_PCS=1`, always on in test builds): FreeDOS and KolibriOS (free, hosted by
+  TestOS); Windows 3.1, 95, 98 and XP from **your own disk image**.
 - **Switch eras without reloading.** Each PC is torn down cleanly before the next one boots (leak-tested).
 - **Saved machines.** Leave a PC and come back to it exactly where you were; states live in your browser
   (OPFS), never on a server.
@@ -38,11 +38,11 @@ You need [pnpm](https://pnpm.io) 9. Node 22 is fetched for you (`.npmrc` pins it
 git clone https://github.com/javocruz/retro-os.git
 cd retro-os
 pnpm install
-make images   # downloads FreeDOS and KolibriOS (GPL) and checks their SHA-256
 make dev      # http://localhost:5173
 ```
 
-Pick **FreeDOS** or **Mac OS 8.1** and press **Power on**.
+Pick **Mac OS 8.1** and press **Power on**. For the PCs too, run `make images` (downloads FreeDOS and KolibriOS,
+GPL, and checks their SHA-256) and start with `VITE_PCS=1 make dev`.
 
 Or run the production build in Docker, with the same headers production sends:
 
@@ -77,10 +77,27 @@ Every system is one entry in [`src/systems.ts`](src/systems.ts). The launcher ne
 running; it talks to a `Machine`. More detail: [HANDBOOK.md](HANDBOOK.md) (the original brief) and
 [docs/RESEARCH.md](docs/RESEARCH.md) (how each system boots, measured timings, decisions).
 
+## PCs are off in the public build
+
+The production build shows only Mac and NeXT, and ships no PC software: no v86 code or WebAssembly, no BIOS
+files, no disk images (`make budgets` fails if any slip in). The PC code (v86, FreeDOS, KolibriOS, bring-your-own
+Windows) stays in the repo for contributors: build with `VITE_PCS=1 pnpm build` (or `VITE_TEST_HOOKS=1`, which
+the Playwright tests use) to get the full 12-system timeline.
+
+![KolibriOS running inside a TestOS build with PCs on](docs/screenshots/readme-kolibrios.png)
+
+## Known limitations
+
+- **Macs and NeXT need a mouse to enter.** Infinite Mac's embed swallows Tab and hides Esc from the page around
+  it, so a keyboard user who tabbed into it could not get back out. To avoid that trap, the Mac screen is left out
+  of the tab order: click it to use it, click outside it to leave. The launcher itself (timeline, Power on, the
+  overlay bar, dialogs) works fully from the keyboard.
+- Macs and NeXT need a connection, since they run on infinitemac.org.
+
 ## What this project hosts, and what it never will
 
-TestOS hosts its own code, the v86 emulator and BIOS files, and two free operating systems (FreeDOS,
-KolibriOS). **It never hosts Apple or Microsoft software or ROMs.** Macs and NeXT run from Infinite Mac's public
+The public site hosts only TestOS's own code. A build with PCs on also serves the v86 emulator and BIOS files and
+two free operating systems (FreeDOS, KolibriOS). **It never hosts Apple or Microsoft software or ROMs.** Macs and NeXT run from Infinite Mac's public
 embed; Windows runs only from a disk image you supply from media you own, and that file never leaves your
 browser. Details in [docs/LEGAL.md](docs/LEGAL.md). Please don't open issues or PRs that add, link to or ask for
 copyrighted system images.

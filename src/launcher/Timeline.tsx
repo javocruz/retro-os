@@ -1,9 +1,18 @@
 import { useEffect, useMemo, useRef, type KeyboardEvent } from "react";
 import type { SystemSpec } from "../machines/types";
-import { axisYears, neighbour, placeSystems, timelineWidth, yearToX } from "./timeline-layout";
+import {
+  FIRST_YEAR,
+  LAST_YEAR,
+  axisYears,
+  neighbour,
+  placeSystems,
+  railsUsed,
+  timelineWidth,
+  yearToX,
+} from "./timeline-layout";
 
 /**
- * The 1984 → 2009 timeline (HANDBOOK 7.1): Mac and NeXT above the line, PCs below. One tab stop (roving
+ * The timeline (HANDBOOK 7.1): Mac and NeXT above the line, PCs below (PCs only in test builds). One tab stop (roving
  * tabindex); arrow keys, Home and End move the selection; Enter powers the selected system on.
  */
 export function Timeline({
@@ -18,6 +27,7 @@ export function Timeline({
   onPowerOn(id: string): void;
 }) {
   const placed = useMemo(() => placeSystems(), []);
+  const rails = railsUsed(placed);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef(new Map<string, HTMLButtonElement>());
 
@@ -60,14 +70,20 @@ export function Timeline({
   };
 
   return (
-    <section className="timeline" aria-label="Timeline of operating systems, 1984 to 2009">
+    <section
+      className="timeline"
+      data-one-rail={!rails.pc || undefined}
+      aria-label={`Timeline of operating systems, ${FIRST_YEAR} to ${LAST_YEAR}`}
+    >
       <div className="titlebar" aria-hidden="true">
         <span className="close-box" />
-        <span className="titlebar-text">Timeline, 1984 to 2009</span>
+        <span className="titlebar-text">
+          Timeline, {FIRST_YEAR} to {LAST_YEAR}
+        </span>
       </div>
       <div className="timeline-rails" aria-hidden="true">
         <span className="rail-label rail-label-apple">Mac &amp; NeXT</span>
-        <span className="rail-label rail-label-pc">PC</span>
+        {rails.pc && <span className="rail-label rail-label-pc">PC</span>}
       </div>
       <div className="timeline-scroller" ref={scrollerRef} data-allow-overflow onKeyDown={onKeyDown}>
         <div
@@ -79,7 +95,7 @@ export function Timeline({
           <div className="timeline-axis" aria-hidden="true">
             {axisYears().map((y) => (
               <span key={y} className={y % 5 === 0 ? "tick tick-major" : "tick"} style={{ left: yearToX(y) }}>
-                {y % 5 === 0 || y === 2009 ? y : ""}
+                {y % 5 === 0 || y === LAST_YEAR ? y : ""}
               </span>
             ))}
           </div>

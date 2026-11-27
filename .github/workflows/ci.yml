@@ -22,6 +22,9 @@ jobs:
       - run: make check
       - run: pnpm build
       - run: pnpm exec node scripts/check-budgets.mjs
+      - run: pnpm build && pnpm exec node scripts/check-budgets.mjs
+        env:
+          VITE_PCS: "1"
       # Fails on known high or critical vulnerabilities in any dependency.
       - run: pnpm audit --audit-level=high
 
@@ -57,14 +60,14 @@ jobs:
           persist-credentials: false
       - run: docker build -t testos .
       - run: docker run -d --rm -p 8080:8080 --name testos testos && sleep 2
-      - name: Headers and free systems are served
+      - name: Headers are served, and no PC files
         run: |
           h=$(curl -sfI http://localhost:8080/)
           echo "$h"
           echo "$h" | grep -qi '^cross-origin-opener-policy: same-origin'
           echo "$h" | grep -qi '^cross-origin-embedder-policy: require-corp'
           echo "$h" | grep -qi '^content-security-policy: '
-          curl -sfI http://localhost:8080/free-images/freedos722.img | grep -qi '^cache-control: public'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/free-images/freedos722.img)" = 404
 
   visual:
     # Screenshot baselines come from this exact image (same digest as PLAYWRIGHT_IMAGE in the Makefile), so

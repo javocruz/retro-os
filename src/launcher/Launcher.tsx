@@ -311,7 +311,7 @@ export function Launcher() {
           <img className="wordmark-logo" src={logo} alt="" width="16" height="16" />
           Test<span>OS</span>
         </p>
-        <p className="tagline">Real operating systems, 1984 to 2009, running in your browser.</p>
+        <p className="tagline">Real Mac and NeXT operating systems, 1984 to 2005, running in your browser.</p>
         <nav className="top-nav" aria-label="Site">
           <button
             type="button"
@@ -338,7 +338,7 @@ export function Launcher() {
       </header>
 
       <p className="small-screen-note">
-        These machines want a keyboard and a mouse. Try System 1 or FreeDOS here, or come back on a computer.
+        These machines want a keyboard and a mouse. Try System 1 here, or come back on a computer.
       </p>
 
       <main className="main">

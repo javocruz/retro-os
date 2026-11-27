@@ -114,6 +114,8 @@ export function Stage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exitRequest]);
   const [captured, setCaptured] = useState(false);
+  // Infinite Mac's cross-origin frame hides keys from us (no Esc hold, Tab trapped), so Macs are mouse-only to enter.
+  const keyboardHandoff = spec.engine.kind !== "infinite-mac";
   const restartNow = () =>
     setRestart({ id: spec.id, count: (restarted?.count ?? 0) + 1, at: performance.now() });
 
@@ -188,9 +190,11 @@ export function Stage({
             ? "Saving where you left off…"
             : notice
               ? notice
-              : captured
-                ? "Hold Esc to release keyboard and mouse"
-                : "Click the screen, or press Enter on it, to use it"}
+              : !keyboardHandoff
+                ? "Click the screen to use it; click outside it to leave"
+                : captured
+                  ? "Hold Esc to release keyboard and mouse"
+                  : "Click the screen, or press Enter on it, to use it"}
         </span>
         {captured && (
           <button type="button" onClick={() => capture(false)}>
@@ -207,15 +211,21 @@ export function Stage({
           Power off
         </button>
       </div>
-      {/* Focusable so keyboard-only visitors can hand the machine the keyboard too (Tab to it, Enter). */}
+      {/* PCs: focusable so keyboard-only visitors can hand the machine the keyboard too (Tab to it, Enter). */}
       <div
         className="stage-screen crt"
-        role="application"
-        aria-label={`${spec.name} screen`}
-        tabIndex={0}
+        role={keyboardHandoff ? "application" : undefined}
+        aria-label={keyboardHandoff ? `${spec.name} screen` : undefined}
+        tabIndex={keyboardHandoff ? 0 : undefined}
         onPointerDown={() => capture(true)}
         onKeyDown={(e) => {
-          if (captured || e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+          if (
+            !keyboardHandoff ||
+            captured ||
+            e.target !== e.currentTarget ||
+            (e.key !== "Enter" && e.key !== " ")
+          )
+            return;
           // Stop here: otherwise v86's own window listener sees this key with input just enabled and types it.
           e.preventDefault();
           e.stopPropagation();

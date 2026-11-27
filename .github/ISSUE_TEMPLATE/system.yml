@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        TestOS covers famous systems from 1984 to 2009. Copyrighted systems can only be bring-your-own-disk
+        TestOS covers famous systems from 1984 to 2005. Copyrighted systems can only be bring-your-own-disk
         (or, for Macs, whatever Infinite Mac offers). Please don't link to disk images of copyrighted software.
   - type: input
     id: name

@@ -97,6 +97,8 @@ verify-clean:
 budgets:
 	pnpm -s build >/dev/null
 	pnpm -s exec node scripts/check-budgets.mjs
+	VITE_PCS=1 pnpm -s build >/dev/null
+	VITE_PCS=1 pnpm -s exec node scripts/check-budgets.mjs
 
 # Visual regression (tests/visual): runs in the same Playwright image as CI (same digest in ci.yml), as amd64 like
 # the CI runners, so fonts and rasterising match pixel for pixel; emulated on Apple silicon, so it is slower.
