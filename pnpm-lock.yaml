@@ -18,8 +18,8 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
       v86:
-        specifier: ^0.5.476
-        version: 0.5.476
+        specifier: ^0.5.494
+        version: 0.5.494
     devDependencies:
       '@axe-core/playwright':
         specifier: ^4.14.0
@@ -1037,8 +1037,8 @@ packages:
   uri-js@4.4.1:
     resolution: {integrity: sha512-7rKUyy33Q1yc98pQ1DAmLtwX109F7TIfWlW1Ydo8Wl1ii1SeHieeh0HHfPeL2fMXK6z0s8ecKs9frCuLJvndBg==}
 
-  v86@0.5.476:
-    resolution: {integrity: sha512-3mDiu+vYHfh+iVL7KS3xNvy3s6pVma2BeA7u4i6PH1BqTAtEeKdSVPGZ6n/dgJMUc6irh9Zu7G8aMcGy7FF1Nw==}
+  v86@0.5.494:
+    resolution: {integrity: sha512-ADC7I/RMC7u/FSgYv8d68I3DkL2+drxalZsjMXKqJ/XIbM62KvHvk4mFAjavloQSH0svkFY72EUzg5RM34BQug==}
 
   vite@8.3.8:
     resolution: {integrity: sha512-LzOn3h9rG/0vhLdXrV4yJ4QFA9eEoqCl+Yx+kGJd7aB9w6nfNgVHKSYwLPZUHrz4ZGa+t+kXjV9itvcHDLQouA==}
@@ -2072,7 +2072,7 @@ snapshots:
     dependencies:
       punycode: 2.3.1
 
-  v86@0.5.476: {}
+  v86@0.5.494: {}
 
   vite@8.3.8(@types/node@26.6.6):
     dependencies:
